@@ -472,6 +472,18 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 #teeDetails .tablewrap table{min-width:470px}
 #teeDetails .kpi b{font-size:21px}
 @media(max-width:760px){.tee-row{grid-template-columns:27px minmax(0,1fr) 60px 65px;gap:5px;font-size:12px}.tee-row>span:last-child{font-size:11px}#teeDetails .kpi b{font-size:18px}.tee-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+#approachPanel{grid-column:1/-1}
+#approachStatus{padding:9px 11px;border-radius:8px;background:var(--surface-2)}
+.approach-bands{display:grid;gap:12px;margin:15px 0 24px}
+.approach-band{display:grid;grid-template-columns:100px minmax(0,1fr) 65px 65px;gap:9px;align-items:center;font-size:13px}
+.approach-band small{font-size:12px;color:var(--muted)}
+#approachDetails h3{margin:20px 0 8px}
+#approachDetails .tablewrap table{min-width:410px}
+.approach-table{max-height:360px}
+.approach-shot-list .tablewrap{max-height:360px}
+#approachDetails .kpi b{font-size:21px}
+@media(max-width:760px){.approach-band{grid-template-columns:81px minmax(0,1fr) 50px 48px;gap:5px;font-size:12px}.approach-band small{font-size:11px}#approachDetails .kpi b{font-size:18px}}
 </style>
 </head>
 <body>
@@ -490,7 +502,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <p class="event">TED Championships 2026 / Analytics Lab</p>
 <h1>TED Golf Analytics</h1>
 <p class="lede">내 기록을 발견하고, 라이벌과 비교하며 개인 경기력을 높이는 대회 분석.</p>
-<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v0.8.0 비공식 분석</span></div>
+<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v0.8.1 비공식 분석</span></div>
 </div>
 <svg aria-hidden="true" class="holemap" focusable="false" viewBox="0 0 520 330">
 <defs>
@@ -566,6 +578,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" id="myPlayer"><h2>나의 플레이 스타일</h2><div id="character"></div><div id="radar"></div><div id="profile"></div><div id="scorecard"></div></section>
 <section class="panel" id="personalAnalysis"><h2>나의 대회 경쟁력</h2><p class="small">본인을 제외한 유효 참가자 평균과 비교합니다. 비교 대상 2명 이상 필요. 강점·개선 영역은 평균 차이와 백분위를 함께 고려합니다.</p><div id="personalSummary"></div><div class="tablewrap" id="peerMetrics"></div><p class="small">초록은 유리한 방향, 붉은색은 불리한 방향입니다. 비율의 차이는 %p, 총 퍼트는 그린 도달 위치에 따라 달라질 수 있습니다.</p></section>
 <details class="panel detail-panel" id="teePanel"><summary><span class="detail-title">드라이버 · 티샷 심층 분석</span><span class="detail-hint">비거리 · 일관성 · 지면 결과</span></summary><div class="detail-body"><div id="teeSummary"></div><p class="small">골프존 스코어카드의 집계 비거리와 FIR을 먼저 표시합니다. 상세는 Par 4·5 첫 샷을 티샷으로 분석하며 드라이버 사용 여부는 확인할 수 없습니다. 원본 샷 맵에서 특수 측정 홀로 구분한 7·15홀은 상세 표본에서 보수적으로 제외합니다.</p><div class="controls"><button type="button" id="teeLoad" class="primary" disabled>홀별 티샷 조회</button></div><p class="small" id="teeStatus" role="status" aria-live="polite"></p><div id="teeDetails"></div><p class="small">거리 2m 미만은 거리 통계에서 제외합니다. 지면이 확인되지 않은 홀은 비율 분모에서 제외합니다. 좌우 편차, 캐리 거리, 실제 클럽 종류는 확인할 수 없어 제공하지 않습니다. 상세 조회는 선택 선수에 한해 실행되며 샷 결과와 식별정보는 브라우저 메모리에만 유지합니다.</p></div></details>
+<details class="panel detail-panel" id="approachPanel"><summary><span class="detail-title">아이언 · 어프로치 공략 분석</span><span class="detail-hint">거리 구간 · Par 3 · 지면별 결과</span></summary><div class="detail-body"><div id="approachSummary"></div><p class="small">실제 클럽과 목표 거리는 확인되지 않습니다. 이전 샷이 페어웨이·러프·벙커·에이프런에 도달한 후의 샷을 공략 후보로 분류합니다. 그린·홀인 결과를 확인하며, 레이업 등 의도적으로 그린을 노리지 않은 샷도 포함될 수 있습니다. Par 3 첫 샷은 별도 집계합니다.</p><div class="controls"><button id="approachLoad" type="button" class="primary" disabled>홀별 어프로치 조회</button></div><p class="small" id="approachStatus" role="status" aria-live="polite"></p><div id="approachDetails"></div><p class="small">원본 샷 맵의 특수 측정 7·15홀은 상세 조회에서 제외합니다. API 배열 순서와 이전 도달 지면을 사용하므로 실제 타순·출발 지점·페널티 처리와 일치하지 않을 수 있습니다. 표의 도달 비율은 공식 GIR이나 클럽별 성공률이 아닙니다.</p></div></details>
 <section class="panel" id="personalCourse"><h2>나의 18홀 공략 노트</h2><p class="small">각 홀에서 내 상대타수 − 다른 참가자 평균 상대타수. 음수는 우수, 양수는 아쉬운 성적입니다. 실제 샷 원인이나 다음 라운드 성적을 확정하지 않습니다.</p><div id="holeInsights"></div><h3>다음 라운드 점검 우선순위</h3><div id="practiceGoals"></div><p class="small">각 항목은 중복될 수 있으므로 예상 절감 타수로 합산하지 않습니다.</p></section>
 <section class="panel" id="rankSimulationPanel"><h2>순위 상승 시뮬레이터</h2><p class="small">다른 선수의 타수는 고정하고 선택 선수의 상대타수만 줄이는 가상 계산입니다. 동일 스코어는 공동 순위로 처리하며 공식 타이브레이크는 반영하지 않습니다.</p><div class="rank-save-controls"><label for="rankSave">절감할 타수</label><input type="range" id="rankSave" min="0" max="18" step="1" value="3"/><output id="rankSaveValue" for="rankSave">3타 절감</output></div><div id="rankSimulation"></div><h3>나의 시그니처 홀</h3><p class="small">다른 유효 참가자 평균보다 우수한 홀 중 공동 순위 우선, 평균 타수 이득 순으로 최대 3개 선정합니다. 최소 3명 필요.</p><div id="signatureHoles"></div></section>
 <details class="panel detail-panel" id="personalAwardsPanel"><summary><span class="detail-title">나의 타이틀 컬렉션</span><span class="detail-hint">분야별 1~3위</span></summary><div class="detail-body"><p class="small">현재 분석 대상 대표 라운드의 분야별 1~3위 기록입니다. 누적 업적이나 공식 시상 결과가 아닙니다.</p><div id="myAwards"></div></div></details>
@@ -591,7 +604,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 스코어−퍼트로 추정한 GIR 비율이 공식 집계와 일치(±1%p)할 때에만 스크램블링·버디전환 근사값을 제공합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 선택한 닉네임과 메뉴는 현재 브라우저 탭의 sessionStorage에만 보존하며 조회된 기록 전체는 저장하지 않습니다. 별도로 기록 추적을 시작한 경우에만 이 브라우저의 localStorage에 표시 닉네임·순위·대표타수·타이틀을 최대 30회 저장합니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
 </div>
 </div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.8.0 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.8.1 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
 <script src="metrics.js"></script><script src="api.js"></script><script src="fun.js"></script><script src="extras.js"></script><script src="extra-ui.js"></script><script src="competition.js"></script><script src="competition-ui.js"></script><script src="dashboard.js"></script><script src="app.js"></script>
 </body>

@@ -13,36 +13,42 @@ async function requestShot(ref,no,signal){
   let response;try{response=await fetch(ShotEndpoint+encodeURIComponent(ref.pg)+'/course/'+encodeURIComponent(ref.uid)+'/record/'+no+'/list',{signal:ctrl.signal,credentials:'omit',cache:'no-store'});}catch(e){throw Error(signal?.aborted?'CANCELLED':ctrl.signal.aborted?'TIMEOUT':'NETWORK/CORS');}
   if(!response.ok)throw Error('HTTP '+response.status);
   let data;try{data=await response.json()}catch(e){throw Error('JSON 오류')}
-  if(!Array.isArray(data))throw Error('샷 응답 형식 미확인');
-  return data[0]??null;
+  if(!Array.isArray(data)||data.length>64||data.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('샷 응답 형식 미확인');
+  return data.map(x=>{const d=Golf.num(x.distance);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):''};});
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 function createTeeSource(refs){
- // References remain in this closure only; never serialize them or send them to logs.
+ // Per-hole normalized ordered shot lists shared by all selected-player analysis modes.
+ // Identifiers remain only in this closure, and are not persisted.
  const cache=new Map();
+ async function loadHoles(name,mode,progress=()=>{},signal){
+  const ref=refs.get(name);if(!ref?.uid)throw Error('샷 조회 정보 없음');
+  if(signal?.aborted)throw Error('CANCELLED');
+  const holes=ref.holes.filter(h=>h.no!==7&&h.no!==15&&(mode!=='tee'||h.par>=4));
+  let cursor=0,done=0;const rows=[];
+  async function worker(){
+   while(cursor<holes.length&&!signal?.aborted){
+    const h=holes[cursor++],key=JSON.stringify([name,h.no]);let shots=[],status='empty',reason='';
+    try{
+     shots=cache.get(key)||await requestShot(ref,h.no,signal);
+     if(signal?.aborted)return;
+     if(shots.length){status='ok';if(shots.every(x=>x.distance!==null&&x.ground))cache.set(key,shots);}
+    }catch(e){if(signal?.aborted)return;status='error';reason=e.message;}
+    rows.push({no:h.no,par:h.par,score:h.score,putts:h.putts,status,reason,shots});
+    progress(++done,holes.length);
+   }
+  }
+  await Promise.all(Array.from({length:3},worker));if(signal?.aborted)throw Error('CANCELLED');
+  rows.sort((a,b)=>a.no-b.no);return {rows,expected:holes.length};
+ }
  return {
   available:name=>!!refs.get(name)?.uid,
   maxDistance:name=>refs.get(name)?.maxDistance??null,
-  async load(name,progress=()=>{},signal){
-   const ref=refs.get(name);if(!ref?.uid)throw Error('샷 조회 정보 없음');
-   if(cache.has(name))return cache.get(name);
-   const holes=ref.holes.filter(h=>h.par>=4&&h.no!==7&&h.no!==15);
-   let cursor=0,done=0;const rows=[];
-   async function worker(){
-    while(cursor<holes.length&&!signal?.aborted){
-     const h=holes[cursor++];let row;
-     try{const first=await requestShot(ref,h.no,signal);row={no:h.no,par:h.par,score:h.score,first,status:first?'ok':'empty'};}
-     catch(e){if(signal?.aborted)return;row={no:h.no,par:h.par,score:h.score,first:null,status:'error',reason:e.message};}
-     // Only retain normalized distance and ground. Discard all coordinates and other response fields.
-     const d=Golf.num(row.first?.distance),g=row.first?.ground;
-     rows.push({no:row.no,par:row.par,score:row.score,status:row.status,reason:row.reason||'',distance:d!==null&&d>=0?d:null,ground:typeof g==='string'?g.slice(0,100):''});
-     progress(++done,holes.length);
-    }
-   }
-   await Promise.all(Array.from({length:3},worker));if(signal?.aborted)throw Error('CANCELLED');
-   rows.sort((a,b)=>a.no-b.no);
-   const result={rows,expected:holes.length};if(rows.length===holes.length&&rows.every(r=>r.status==='ok'&&r.distance!==null&&r.ground))cache.set(name,result);return result;
-  }
+  async load(name,progress,signal){
+   const data=await loadHoles(name,'tee',progress,signal);
+   return {...data,rows:data.rows.map(({shots,...r})=>({...r,distance:shots[0]?.distance??null,ground:shots[0]?.ground??''}))};
+  },
+  loadApproach:(name,progress,signal)=>loadHoles(name,'all',progress,signal)
  };
 }
 async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');const s=(await request('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0].tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode), all=[], keys=new Set();let exhausted=false;
