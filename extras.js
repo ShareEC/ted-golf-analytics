@@ -173,7 +173,7 @@ function puttingShots(rows,expected){
     candidates.push({no:h.no,index:i+1,distance:list[i].distance,hit:to==='홀인'});
    }
    if(!reason&&list.some(s=>/컨시드|더블파|드롭|드랍|OB|패널티|페널티|해저드/i.test(text(s))))reason='컨시드·페널티 등 포함';
-   if(!reason&&text(list.at(-1))!=='홀인')reason='명시적 홀인 미확인';
+   if(!reason&&(text(list.at(-1))!=='홀인'||list.slice(0,-1).some(x=>text(x)==='홀인')))reason='명시적 홀인 순서 불일치';
    if(!reason&&(candidates.length!==h.putts||candidates.some((s,i)=>s.hit&&i!==candidates.length-1)||(candidates.length&&!candidates.at(-1).hit)))reason='스코어카드 퍼트 수/순서 불일치';
    if(!reason&&candidates.length&&candidates.some((s,i)=>i>0&&s.index!==candidates[i-1].index+1))reason='퍼트 후보 연속성 불일치';
   }
