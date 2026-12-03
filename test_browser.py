@@ -198,4 +198,45 @@ with sync_playwright() as p:
  tracking.locator('#snapshotClear').click()
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
  tracking.close()
+ # Tee API fixtures: no automatic shot requests and only the selected player's eligible holes.
+ tee=b.new_page(viewport={'width':390,'height':844})
+ tee_errors=[];tee.on('pageerror',lambda e:tee_errors.append(str(e)))
+ shot_requests=[]
+ def tee_response(route):
+  url=route.request.url
+  if '/summary' in url:
+   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'티샷 테스트','joinCount':3,'roundCount':3}
+  elif '/rank/' in url:
+   data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
+  else:
+   i=int(url.split('/')[-1])
+   data={'scorecardInfo':{'userId':'test-uid-'+str(i),'avgDistance':220,'maxDistance':260,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':h,'basicPar':3 if h==6 else 4,'score':0,'puttingCount':2} for h in range(1,19)]}
+  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
+ def shot_response(route):
+  url=route.request.url;shot_requests.append(url)
+  h=int(url.split('/')[-2])
+  if h==2:
+   route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
+  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':220+h,'ground':'페어웨이' if h%2 else '러프','x':123,'y':456}])
+ tee.route('https://tee-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ tee.route('https://fairway.golfzon.com/**',tee_response)
+ tee.route('https://lobby.golfzon.com/**',shot_response)
+ tee.goto('https://tee-test.invalid/')
+ tee.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
+ assert len(shot_requests)==0
+ tee.locator('[data-view=personal]').click()
+ tee.locator('#teePanel > summary').click()
+ assert '260.0m' in tee.locator('#teeSummary').inner_text()
+ tee.locator('#teeLoad').click()
+ tee.wait_for_function("document.getElementById('teeStatus').textContent.includes('일부 홀 미수신')")
+ assert len(shot_requests)==15
+ assert all('/101/course/test-uid-1/' in url for url in shot_requests)
+ assert not any('/record/'+str(h)+'/list' in url for h in [6,7,15] for url in shot_requests)
+ assert tee.locator('#teeDetails tbody tr').count()==15
+ assert 'HTTP 503' in tee.locator('#teeDetails').inner_text()
+ tee.locator('#player').select_option('1')
+ assert tee.locator('#teeDetails').inner_text()==''
+ assert len(shot_requests)==15
+ assert not tee_errors,tee_errors
+ tee.close()
  b.close()
