@@ -57,3 +57,9 @@ git push -u origin main
 - GitHub Pages: 새 저장소 `ted-golf-analytics`에 ZIP 내부 파일을 루트에 업로드 → Settings → Pages → Deploy from a branch → main / (root). 원본 저장소는 수정하지 않습니다. HTTPS 주소에서 실제 조회 검증 후 공유하세요.
 - 단일 HTML은 로컬 검토용입니다. `file://`의 Origin 정책이 다를 수 있으므로 실제 데이터 검증은 HTTPS 환경을 우선합니다. 단일 HTML 내 문서 링크는 별도 파일이 필요합니다.
 - 검증: `node test.js`, `python test_browser.py` (Python Playwright 및 `/usr/bin/chromium` 필요). 실제 서버는 환경 DNS 제한으로 검증되지 않았습니다. 테스트 서버는 모의 데이터입니다.
+
+## v0.5.1 — 자동 연결 UI
+- 일반 방문자는 별도 체크박스나 데이터 선택 없이 접속 즉시 공개 대회 데이터를 조회합니다. 운영자가 API 이용·재가공 및 닉네임 표시 권한을 사전에 확인해야 합니다.
+- 새로고침 버튼으로 재조회할 수 있습니다. 자동 주기 조회는 하지 않습니다. 닉네임과 기록은 기존대로 브라우저에서만 처리합니다.
+- 가상 데이터와 승인 JSON 도구는 `?tools=1`로 접근합니다. 이전 버전의 수동 조회 설명은 이 변경사항으로 대체됩니다.
+- 실제 API 응답은 별도 브라우저 확인 필요.
