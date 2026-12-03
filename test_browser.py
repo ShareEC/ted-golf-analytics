@@ -251,13 +251,26 @@ with sync_playwright() as p:
  assert len(shot_requests)==18
  assert '엄격 일치 14홀' in tee.locator('#puttingDetails').inner_text()
  assert 'HTTP 503' in tee.locator('#puttingDetails').inner_text()
+ assert tee.locator('#reportPanel').is_visible()
+ assert '비퍼트 차이' in tee.locator('#reportBody').inner_text()
+ tee.locator('#reportLoad').click()
+ tee.wait_for_function("document.getElementById('reportStatus').textContent.includes('세 영역 상세 결과 반영') && !document.getElementById('reportLoad').disabled")
+ assert len(shot_requests)==19
+ assert '상세 미조회' not in tee.locator('#reportBody').inner_text()
+ assert '수신 15/16홀' in tee.locator('#reportBody').inner_text()
+ tee.evaluate("window.print=()=>{window.__printedReport=document.getElementById('printReport').innerHTML;window.dispatchEvent(new Event('afterprint'))}")
+ tee.on('dialog',lambda dialog:dialog.accept())
+ tee.locator('#reportPrint').click()
+ assert 'PERSONAL PERFORMANCE REPORT' in tee.evaluate('window.__printedReport')
+ assert not tee.evaluate("document.body.classList.contains('report-print')")
  tee.locator('#player').select_option('1')
+ assert '상세 미조회' in tee.locator('#reportBody').inner_text()
  assert tee.locator('#puttingDetails').inner_text()==''
  assert tee.locator('#approachDetails').inner_text()==''
  assert tee.locator('#teeDetails').inner_text()==''
- assert len(shot_requests)==18
+ assert len(shot_requests)==19
  assert tee.locator('#teeDetails').inner_text()==''
- assert len(shot_requests)==18
+ assert len(shot_requests)==19
  assert not tee_errors,tee_errors
  tee.close()
  b.close()
