@@ -71,6 +71,17 @@ with sync_playwright() as p:
  page.locator('#rival').select_option('1')
  assert page.locator('#challengeList .challenge').count()==10
  page.locator('#player').select_option('1');page.locator('[data-view=personal]').click();assert '버디' in page.locator('#playerCard .card-name').inner_text()
+ assert page.locator('#playerCard .card-abilities>div').count()==6
+ assert page.locator('#playerCard .card-medals>div').count()==3
+ page.locator('#cardTheme').select_option('navy')
+ assert '--card-bg:#14233e' in page.locator('#playerCard .collect-card').get_attribute('style')
+ # Programmatic tab click avoids Playwright auto-scrolling the clicked element into view first.
+ page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+ assert page.evaluate('window.scrollY')>0
+ page.locator('[data-view=course]').evaluate('(e)=>e.click()')
+ page.wait_for_function('window.scrollY === 0')
+ page.locator('[data-view=personal]').evaluate('(e)=>e.click()')
+ page.wait_for_function('window.scrollY === 0')
  with page.expect_download() as dl:
   page.locator('#downloadCard').click()
  dl.value.save_as('/mnt/data/ted_player_card_v0.5.png')
