@@ -10,6 +10,28 @@ with sync_playwright() as p:
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html=html.replace(f'<script src="{name}"></script>', '<script>'+ (base/name).read_text()+'</script>')
  page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.set_content(html);page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#teamBattle .scorecell').count()==18;assert page.locator('#recommendedRivals button').count()==3
+ # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
+ page.locator('[data-view=course]').click()
+ assert page.locator('#courseSort').input_value()=='hole'
+ expected=[str(i) for i in range(1,19)]
+ assert page.locator('#courseTable tr[data-hole]').evaluate_all('(rows)=>rows.map(r=>r.dataset.hole)')==expected
+ page.locator('#courseSort').select_option('difficulty')
+ ranks=page.locator('#courseTable tr[data-hole] td:nth-child(6)').all_text_contents()
+ assert [int(r) for r in ranks]==sorted(int(r) for r in ranks)
+ assert page.locator('#holebars .holebar b').all_text_contents()==expected
+ page.locator('#courseSort').select_option('birdie')
+ bird=[float(v.rstrip('%')) for v in page.locator('#courseTable tr[data-hole] td:nth-child(4)').all_text_contents()]
+ assert bird==sorted(bird,reverse=True)
+ page.locator('#courseSort').select_option('hole')
+ assert page.locator('#courseTable tr[data-hole]').evaluate_all('(rows)=>rows.map(r=>r.dataset.hole)')==expected
+ page.locator('[data-view=overview]').click()
+ page.locator('#rankSearch').fill('')
+ for key,col,reverse in [('avgDistance',4,True),('fir',5,True),('gir',6,True),('putts',7,False)]:
+  page.locator('#rankSort').select_option(key)
+  vals=[float(v.rstrip('m%')) for v in page.locator(f'#rankRows tbody td:nth-child({col})').all_text_contents() if v!='—']
+  assert vals==sorted(vals,reverse=reverse),key
+ page.locator('#rankSort').select_option('rank')
+ page.locator('[data-view=compare]').click()
  assert page.locator('#mode').inner_text().startswith('DEMO')
  assert page.locator('#scorecard .scorecell').count()==18
  assert page.locator('#matchplay .scorecell').count()==18
