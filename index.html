@@ -495,6 +495,50 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 .putt-risk td{background:#f9e7e3!important;color:#9e3e35}
 #puttingPanel .kpi b{font-size:21px}
 @media(max-width:760px){#puttingPanel .kpi b{font-size:18px}}
+
+#reportPanel{grid-column:1/-1}
+#reportStatus{padding:9px 11px;background:var(--surface-2);border-radius:8px}
+.report-heading{padding:8px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.report-heading h2{margin:5px 0;font-size:clamp(23px,4vw,32px);overflow-wrap:anywhere}
+.report-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.report-kpis .kpi b{font-size:clamp(17px,2.5vw,24px)}
+.report-block{margin:20px 0;padding-top:14px;border-top:1px solid var(--line);min-width:0}
+.report-block h3{margin:0 0 12px;font-size:17px}
+.report-block h4{margin:10px 0 8px;font-size:14px}
+.report-two,.report-domains{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.report-domains{grid-template-columns:repeat(3,minmax(0,1fr))}
+.report-domains>div,.report-two>div{border:1px solid var(--line);padding:12px;border-radius:10px;min-width:0}
+.report-domains p{font-size:13px;margin:8px 0}
+.report-domains small{color:var(--muted);overflow-wrap:anywhere}
+.report-list,.report-priorities{margin:8px 0;padding-left:20px}
+.report-list li,.report-priorities li{font-size:13px;margin:8px 0;line-height:1.6;overflow-wrap:anywhere}
+.report-priorities li small{display:block;color:var(--muted)}
+.report-priorities p{margin:4px 0 10px}
+#reportBody .tablewrap table{min-width:480px}
+.report-end{margin-top:16px}
+#printReport{display:none}
+@media(max-width:760px){.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.report-two,.report-domains{grid-template-columns:1fr}.report-actions{display:flex;flex-wrap:wrap}.report-actions button{flex:1;min-height:38px}}
+@media print{
+ @page{size:A4;margin:13mm}
+ body.report-print{background:#fff!important;color:#111!important;margin:0!important;padding:0!important}
+ body.report-print>:not(#printReport){display:none!important}
+ body.report-print #printReport{display:block!important;width:auto!important;margin:0!important;padding:0!important;font:10pt/1.45 system-ui,sans-serif;color:#111}
+ #printReport .report-heading h2{font-size:20pt}
+ #printReport .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #printReport .report-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #printReport .kpi,#printReport .report-domains>div,#printReport .report-two>div{background:#fff!important;border:1px solid #bbb!important;box-shadow:none!important;break-inside:avoid;padding:8px}
+ #printReport .kpi b{font-size:13pt;color:#111!important}
+ #printReport .report-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #printReport .report-domains{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #printReport .small,#printReport small{color:#444!important;font-size:9pt}
+ #printReport .tablewrap{overflow:visible!important;max-height:none!important}
+ #printReport table{width:100%!important;min-width:0!important;font-size:9pt;border-collapse:collapse}
+ #printReport th,#printReport td{position:static!important;padding:5px;border-bottom:1px solid #ccc;background:#fff!important;color:#111!important;white-space:normal!important}
+ #printReport thead{display:table-header-group}
+ #printReport tr,#printReport li{break-inside:avoid}
+ #printReport h3,#printReport h4{break-after:avoid}
+ #printReport .report-block{margin:12px 0;padding-top:9px}
+}
 </style>
 </head>
 <body>
@@ -513,7 +557,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <p class="event">TED Championships 2026 / Analytics Lab</p>
 <h1>TED Golf Analytics</h1>
 <p class="lede">내 기록을 발견하고, 라이벌과 비교하며 개인 경기력을 높이는 대회 분석.</p>
-<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v0.8.2 비공식 분석</span></div>
+<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v0.9.0 비공식 분석</span></div>
 </div>
 <svg aria-hidden="true" class="holemap" focusable="false" viewBox="0 0 520 330">
 <defs>
@@ -585,6 +629,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 </div>
 <div class="view" data-page="personal" hidden="" id="view-personal">
 <section class="panel" id="personalQuickPanel"><div class="sectionhead"><div><p class="eyebrow small">PLAYER OVERVIEW</p><h2 id="personalQuickName">선택 선수</h2><p class="small" id="personalQuickDate"></p></div></div><div class="grid" id="personalQuick"></div></section>
+<details class="panel detail-panel" id="reportPanel" open><summary><span class="detail-title">개인 종합 리포트</span><span class="detail-hint">강점 · 개선 전략 · 인쇄</span></summary><div class="detail-body"><div class="controls report-actions"><button type="button" id="reportLoad" class="primary" disabled>세 영역 샷 통합 조회</button><button type="button" id="reportPrint">리포트 인쇄 / PDF 저장</button></div><p class="small" id="reportStatus" role="status" aria-live="polite"></p><div id="reportBody"></div></div></details>
 <details class="panel detail-panel" id="playerSnapshotPanel" hidden><summary><span class="detail-title">나의 기록 변화</span><span class="detail-hint">저장된 관측값</span></summary><div class="detail-body"><p class="small" id="playerSnapshotNote"></p><div id="playerSnapshotChart"></div><div class="tablewrap" id="playerSnapshotRows"></div></div></details>
 <section class="panel" id="myPlayer"><h2>나의 플레이 스타일</h2><div id="character"></div><div id="radar"></div><div id="profile"></div><div id="scorecard"></div></section>
 <section class="panel" id="personalAnalysis"><h2>나의 대회 경쟁력</h2><p class="small">본인을 제외한 유효 참가자 평균과 비교합니다. 비교 대상 2명 이상 필요. 강점·개선 영역은 평균 차이와 백분위를 함께 고려합니다.</p><div id="personalSummary"></div><div class="tablewrap" id="peerMetrics"></div><p class="small">초록은 유리한 방향, 붉은색은 불리한 방향입니다. 비율의 차이는 %p, 총 퍼트는 그린 도달 위치에 따라 달라질 수 있습니다.</p></section>
@@ -616,8 +661,9 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 스코어−퍼트로 추정한 GIR 비율이 공식 집계와 일치(±1%p)할 때에만 스크램블링·버디전환 근사값을 제공합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 선택한 닉네임과 메뉴는 현재 브라우저 탭의 sessionStorage에만 보존하며 조회된 기록 전체는 저장하지 않습니다. 별도로 기록 추적을 시작한 경우에만 이 브라우저의 localStorage에 표시 닉네임·순위·대표타수·타이틀을 최대 30회 저장합니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
 </div>
 </div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.8.2 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.9.0 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
+<div id="printReport" aria-hidden="true"></div>
 <script src="metrics.js"></script><script src="api.js"></script><script src="fun.js"></script><script src="extras.js"></script><script src="extra-ui.js"></script><script src="competition.js"></script><script src="competition-ui.js"></script><script src="dashboard.js"></script><script src="app.js"></script>
 </body>
 </html>
