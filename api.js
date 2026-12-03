@@ -48,7 +48,8 @@ function createTeeSource(refs){
    const data=await loadHoles(name,'tee',progress,signal);
    return {...data,rows:data.rows.map(({shots,...r})=>({...r,distance:shots[0]?.distance??null,ground:shots[0]?.ground??''}))};
   },
-  loadApproach:(name,progress,signal)=>loadHoles(name,'all',progress,signal)
+  loadApproach:(name,progress,signal)=>loadHoles(name,'all',progress,signal),
+  loadPutting:(name,progress,signal)=>loadHoles(name,'all',progress,signal)
  };
 }
 async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');const s=(await request('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0].tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode), all=[], keys=new Set();let exhausted=false;
