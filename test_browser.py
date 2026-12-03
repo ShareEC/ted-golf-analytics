@@ -63,7 +63,9 @@ with sync_playwright() as p:
  assert page.locator('#matchplay .scorecell').count()==18
  assert page.locator('#dream .scorecell').count()==18
  assert page.locator('[data-view=battle], #teamBattle, #partnerPanel, #partnerResults').count()==0
- assert page.locator('#viewNav [data-view]').count()==5
+ assert page.locator('#viewNav [data-view]').count()==4
+ assert page.locator('[data-view=info]').count()==0
+ assert page.locator('#qualityPanel').is_hidden()
  page.locator('[data-view=course]').click();assert page.locator('#dreamPanel').is_visible()
  page.locator('[data-view=compare]').click();assert page.locator('#rivalRecommendations').is_visible();assert page.locator('#similarPanel').is_visible()
  assert page.locator('#historyPanel').is_hidden()
@@ -89,7 +91,7 @@ with sync_playwright() as p:
  page.locator('#player').select_option('0')
  page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_preview.png',full_page=True)
  page.set_viewport_size({'width':390,'height':844});
- for view in ['overview','personal','compare','course','info']:
+ for view in ['overview','personal','compare','course']:
   page.locator('[data-view='+view+']').click();assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),view
  page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_mobile.png',full_page=True)
  # Mock response to test adapter contract; not live verification.
