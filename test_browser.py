@@ -59,7 +59,7 @@ with sync_playwright() as p:
  assert page.locator('#view-personal').is_visible()
  assert page.locator('#player').input_value()==selected
  assert page.locator('#myAwards .my-title').count()>=1
- page.locator('#player').select_option('0');page.locator('#rival').select_option('1');page.locator('[data-view=compare]').click()
+ page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();page.locator('#rival').select_option('1')
  assert page.locator('#mode').inner_text().startswith('DEMO')
  page.locator('[data-view=overview]').click()
  assert page.locator('#individualRankRows tbody tr').count()==8
@@ -142,7 +142,7 @@ with sync_playwright() as p:
  page.reload();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
  assert page.locator('#player option').count()==3
  assert '테스트1' in page.locator('#player').inner_text()
- page.locator('#player').select_option('1');page.locator('#rival').select_option('2');page.locator('[data-view=personal]').click()
+ page.locator('#player').select_option('1');page.locator('[data-view=compare]').click();page.locator('#rival').select_option('2');page.locator('[data-view=personal]').click()
  assert page.locator('#peerMetrics tbody tr').count()==9
  assert page.locator('#holeInsights .personal-hole').count()==18
  assert page.locator('#practiceGoals').inner_text().strip()
