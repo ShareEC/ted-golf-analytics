@@ -88,6 +88,11 @@ with sync_playwright() as p:
  page.locator('#player').select_option('1');page.locator('[data-view=personal]').click();assert '버디' in page.locator('#playerCard .card-name').inner_text()
  assert page.locator('#playerCard .card-abilities>div').count()==6
  assert page.locator('#playerCard .card-medals>div').count()==3
+ assert page.locator('#personalQuickName').inner_text()=='버디'
+ assert page.locator('#personalQuick .kpi').count()==4
+ assert page.locator('#collectPanel').get_attribute('open') is None
+ page.locator('#collectPanel > summary').click()
+ assert page.locator('#cardTheme').is_visible()
  page.locator('#cardTheme').select_option('navy')
  assert '--card-bg:#14233e' in page.locator('#playerCard .collect-card').get_attribute('style')
  # Programmatic tab click avoids Playwright auto-scrolling the clicked element into view first.
@@ -103,10 +108,27 @@ with sync_playwright() as p:
  assert Path('/mnt/data/ted_player_card_v0.5.png').read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
  page.locator('#player').select_option('0')
  page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_preview.png',full_page=True)
+ page.locator('[data-view=personal]').click()
+ assert page.locator('#personalQuickPanel').is_visible()
+ page.locator('#challengesPanel > summary').click()
+ assert page.locator('#challengeList').is_visible()
+ page.locator('#challengesPanel > summary').click()
+ assert page.locator('#challengeList').is_hidden()
+ assert page.locator('#viewNav').evaluate("(e)=>getComputedStyle(e).position")!='fixed'
  page.set_viewport_size({'width':390,'height':844});
+ assert page.locator('#viewNav').evaluate("(e)=>getComputedStyle(e).position")=='fixed'
+ assert page.locator('#viewNav').evaluate("(e)=>Math.abs(e.getBoundingClientRect().bottom-innerHeight)<2")
+ assert page.locator('#selectionBar').evaluate("(e)=>getComputedStyle(e).position")=='sticky'
+
  for view in ['overview','personal','compare','course']:
   page.locator('[data-view='+view+']').click();assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),view
- page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_mobile.png',full_page=True)
+ for width in [320,360,390,768,1024,1360]:
+  page.set_viewport_size({'width':width,'height':844})
+  for view in ['overview','personal','compare','course']:
+   page.locator('[data-view='+view+']').click()
+   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,view)
+ page.set_viewport_size({'width':390,'height':844})
+ page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.6_mobile.png',full_page=True)
  # Mock response to test adapter contract; not live verification.
  def respond(route):
   url=route.request.url
