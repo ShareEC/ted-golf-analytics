@@ -157,4 +157,45 @@ with sync_playwright() as p:
  page.route('https://fairway.golfzon.com/**',partial);page.locator('#live').click();page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')")
  assert page.locator('#mode').inner_text()=='LIVE · 순위 수신';assert page.locator('#rankRows tbody tr').count()==3;assert '테스트1' in page.locator('#rankRows').inner_text();assert page.locator('#views').is_hidden();assert page.locator('#rankRows button[data-player-index]').count()==0;assert not errs,errs
  print('Browser: player card PNG, achievements, individual comparison, demo, 18-hole cards, rivalry, mobile overflow, mocked API, nicknames, failure handling PASS')
+ # Dedicated origin for localStorage regression tests (no live data is requested).
+ tracking=b.new_page(viewport={'width':390,'height':844})
+ tracking.route('https://ted-snapshot-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ revision={'n':0,'partial':False}
+ def snapshot_response(route):
+  url=route.request.url
+  if '/summary' in url:
+   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7}
+  elif '/rank/' in url:
+   data=[{'userNo':i,'pgCode':100+i,'rank':(1 if i==2 and revision['n'] else 2 if i==1 and revision['n'] else i),'score':(-1 if i==2 and revision['n'] else 0),'userNickname':'테스트'+str(i)} for i in range(1,4)]
+  else:
+   if revision['partial'] and '/103/3' in url:
+    route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
+   score=-1 if '/102/2' in url and revision['n'] else 0
+   data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':score if i==1 else 0,'puttingCount':2} for i in range(1,19)]}
+  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
+ tracking.route('https://fairway.golfzon.com/**',snapshot_response)
+ tracking.goto('https://ted-snapshot-test.invalid/')
+ def tracking_ready():
+  tracking.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
+ tracking_ready()
+ assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
+ tracking.locator('#snapshotEnable').click()
+ def snapshot_count():
+  return tracking.evaluate("JSON.parse(localStorage.getItem('ted-golf-1340303-snapshots-v1')).history.length")
+ assert snapshot_count()==1
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==1
+ revision['n']=1
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==2
+ assert '1타 개선' in tracking.locator('#snapshotNews').inner_text()
+ tracking.locator('[data-view=personal]').click();tracking.locator('#player').select_option(label='테스트2')
+ tracking.locator('#playerSnapshotPanel > summary').click()
+ assert tracking.locator('#playerSnapshotRows tbody tr').count()==2
+ assert tracking.locator('#playerSnapshotChart svg').count()==1
+ revision['partial']=True
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==2
+ tracking.locator('[data-view=overview]').click()
+ tracking.on('dialog',lambda dialog:dialog.accept())
+ tracking.locator('#snapshotClear').click()
+ assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
+ tracking.close()
  b.close()
