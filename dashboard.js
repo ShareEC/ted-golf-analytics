@@ -38,7 +38,7 @@ function snapshotState(){
  catch(e){return {enabled:false,history:[],error:'저장소 접근 불가 또는 저장 형식 오류'};}
 }
 function writeSnapshots(history){try{localStorage.setItem(snapshotKey,JSON.stringify({enabled:true,history}));return true}catch(e){return false}}
-function snapshotDate(at){return new Date(at).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});}
+function snapshotDate(at){return new Date(at).toLocaleString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});}
 function captureSnapshot(){
  const state=snapshotState();if(!state.enabled||!snapshotContext?.eligible)return;
  const next=Extras.makeSnapshot(snapshotContext.scope,snapshotContext.ranking,ms,awardResults,Date.now());
@@ -54,7 +54,7 @@ function renderSnapshots(){
  const state=snapshotState(),ctx=snapshotContext,history=ctx?state.history.filter(s=>s.scope===ctx.scope):[],last=history.at(-1),prev=history.at(-2),diff=last&&prev?Extras.snapshotChanges(prev,last):null;
  $('snapshotEnable').hidden=state.enabled;$('snapshotEnable').disabled=!ctx?.eligible||!!state.error;
  $('snapshotClear').hidden=!state.enabled&&!state.error;
- $('snapshotStatus').textContent=state.error||(!state.enabled?'기록 추적 꺼짐 · 활성화 이후 변경된 관측값만 이 브라우저에 저장합니다.':!ctx?'현재 실제 대회 비교 불가 · 기존 저장 기록은 유지됩니다.':ctx.reason||('저장 '+history.length+'회 · 최근 기록 '+(last?snapshotDate(last.at):'없음')+' · 동일 기록 반복 조회는 저장하지 않음'));
+ $('snapshotStatus').textContent=state.error||(!state.enabled?(!ctx?.eligible?(ctx?.reason||'실제 대회의 유효 조회 후 추적을 시작할 수 있습니다.'):'기록 추적 꺼짐 · 활성화 이후 변경된 관측값만 이 브라우저에 저장합니다.'):!ctx?'현재 실제 대회 비교 불가 · 기존 저장 기록은 유지됩니다.':ctx.reason||('저장 '+history.length+'회 · 최근 기록 '+(last?snapshotDate(last.at):'없음')+' · 동일 기록 반복 조회는 저장하지 않음'));
  const titleLabels=new Map(awardResults.map(a=>[a.id,a.title]));
  const medal=t=>esc(titleLabels.get(t[0])||t[0])+' '+t[1]+'위';
  const news=[];
@@ -81,7 +81,7 @@ function renderSnapshots(){
 function renderSnapshotChart(timeline){
  const points=timeline.filter(x=>x.row);if(points.length<2){$('playerSnapshotChart').innerHTML='';return;}
  const min=Math.min(...points.map(x=>x.row.score)),max=Math.max(...points.map(x=>x.row.score)),span=Math.max(1,max-min),first=timeline[0].at,last=timeline.at(-1).at;
- const xy=x=>[48+(x.at-first)/Math.max(1,last-first)*292,24+(x.row.score-min)/span*98];
+ const xy=x=>[48+(x.at-first)/Math.max(1,last-first)*292,max===min?73:24+(x.row.score-min)/span*98];
  const paths=[];let segment=[];for(const x of timeline){if(!x.row){if(segment.length>1)paths.push(segment);segment=[];continue;}segment.push(xy(x));}if(segment.length>1)paths.push(segment);
  $('playerSnapshotChart').innerHTML='<svg viewBox="0 0 360 155" role="img" aria-label="대표 상대타수 관측 추이"><text x="7" y="28" font-size="11" fill="currentColor">'+sign(min)+'</text><text x="7" y="126" font-size="11" fill="currentColor">'+sign(max)+'</text><path d="M48 24H340M48 122H340" fill="none" stroke="currentColor" opacity=".18"/>'+paths.map(a=>'<polyline points="'+a.map(v=>v.join(',')).join(' ')+'" fill="none" stroke="#39885d" stroke-width="2.5"/>').join('')+points.map(x=>{const [cx,cy]=xy(x);return '<circle cx="'+cx+'" cy="'+cy+'" r="3.5" fill="#39885d"><title>'+snapshotDate(x.at)+' · '+sign(x.row.score)+'</title></circle>';}).join('')+'<text x="48" y="145" font-size="10" fill="currentColor">첫 관측</text><text x="340" y="145" text-anchor="end" font-size="10" fill="currentColor">최근 관측</text></svg>';
 }
