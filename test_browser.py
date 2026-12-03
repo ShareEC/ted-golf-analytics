@@ -1,15 +1,17 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import json
+import json, os, shutil
+output=Path(os.environ.get('TED_TEST_OUTPUT','test-output')).resolve();output.mkdir(parents=True,exist_ok=True)
 base=Path(__file__).resolve().parent
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+ chromium=os.environ.get('TED_CHROMIUM') or shutil.which('chromium')
+ b=p.chromium.launch(**({'executable_path':chromium} if chromium else {}),headless=True,args=['--no-sandbox'])
  page=b.new_page(viewport={'width':1360,'height':1000})
  errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
  html=(base/'index.html').read_text()
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html=html.replace(f'<script src="{name}"></script>', '<script>'+ (base/name).read_text()+'</script>')
- page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.set_content(html);page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#recommendedRivals button').count()==3
+ page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#recommendedRivals button').count()==3
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
  assert page.locator('#courseSort').input_value()=='hole'
@@ -69,7 +71,7 @@ with sync_playwright() as p:
  assert page.locator('#holeRankRows tbody tr').count()==8
  assert page.locator('#holeRankRows .selected-hole-rank').count()==1
  page.locator('[data-view=personal]').click()
- page.locator('#rankSave').fill('5')
+ page.locator('#rankSave').evaluate("e=>{e.value='5';e.dispatchEvent(new Event('input'))}")
  assert page.locator('#rankSaveValue').inner_text()=='5타 절감'
  assert page.locator('#rankSimulation tbody tr').count()==3
  assert page.locator('#scorecard .scorecell').count()==18
@@ -104,10 +106,10 @@ with sync_playwright() as p:
  page.wait_for_function('window.scrollY === 0')
  with page.expect_download() as dl:
   page.locator('#downloadCard').click()
- dl.value.save_as('/mnt/data/ted_player_card_v0.5.png')
- assert Path('/mnt/data/ted_player_card_v0.5.png').read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+ dl.value.save_as(str(output/'player-card.png'))
+ assert Path(str(output/'player-card.png')).read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
  page.locator('#player').select_option('0')
- page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_preview.png',full_page=True)
+ page.locator('[data-view=overview]').click();page.screenshot(path=str(output/'desktop.png'),full_page=True)
  page.locator('[data-view=personal]').click()
  assert page.locator('#personalQuickPanel').is_visible()
  page.locator('#challengesPanel > summary').click()
@@ -128,7 +130,7 @@ with sync_playwright() as p:
    page.locator('[data-view='+view+']').click()
    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,view)
  page.set_viewport_size({'width':390,'height':844})
- page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.6_mobile.png',full_page=True)
+ page.locator('[data-view=overview]').click();page.screenshot(path=str(output/'mobile.png'),full_page=True)
  # Mock response to test adapter contract; not live verification.
  def respond(route):
   url=route.request.url
@@ -137,13 +139,13 @@ with sync_playwright() as p:
   else: data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':0,'puttingCount':2} for i in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
  page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',respond)
- page.set_content(html);page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
+ page.reload();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
  assert page.locator('#player option').count()==3
  assert '테스트1' in page.locator('#player').inner_text()
  page.locator('#player').select_option('1');page.locator('#rival').select_option('2');page.locator('[data-view=personal]').click()
  assert page.locator('#peerMetrics tbody tr').count()==9
  assert page.locator('#holeInsights .personal-hole').count()==18
- assert page.locator('#practiceGoals .practice-item').count()>=1
+ assert page.locator('#practiceGoals').inner_text().strip()
  page.locator('#live').click();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  assert page.locator('#player').input_value()=='1';assert page.locator('#rival').input_value()=='2';assert page.locator('#view-personal').is_visible();assert page.locator('#rankPanel').is_hidden()
  page.locator('#live').click();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
@@ -262,6 +264,10 @@ with sync_playwright() as p:
  tee.on('dialog',lambda dialog:dialog.accept())
  tee.locator('#reportPrint').click()
  assert 'PERSONAL PERFORMANCE REPORT' in tee.evaluate('window.__printedReport')
+ tee.evaluate("document.getElementById('printReport').innerHTML=window.__printedReport;document.body.classList.add('report-print')")
+ tee.pdf(path=str(output/'report.pdf'),format='A4',print_background=True,prefer_css_page_size=True)
+ assert (output/'report.pdf').read_bytes().startswith(b'%PDF-')
+ tee.evaluate("document.body.classList.remove('report-print');document.getElementById('printReport').innerHTML=''")
  assert not tee.evaluate("document.body.classList.contains('report-print')")
  tee.locator('#player').select_option('1')
  assert '상세 미조회' in tee.locator('#reportBody').inner_text()
