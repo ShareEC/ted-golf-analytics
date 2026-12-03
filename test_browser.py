@@ -59,6 +59,19 @@ with sync_playwright() as p:
  assert page.locator('#myAwards .my-title').count()>=1
  page.locator('#player').select_option('0');page.locator('#rival').select_option('1');page.locator('[data-view=compare]').click()
  assert page.locator('#mode').inner_text().startswith('DEMO')
+ page.locator('[data-view=overview]').click()
+ assert page.locator('#individualRankRows tbody tr').count()==8
+ for mode in ['titles','challenge','ability']:
+  page.locator('#individualRankMode').select_option(mode)
+  assert page.locator('#individualRankNote').inner_text()
+ page.locator('[data-view=course]').click()
+ page.locator('#holeRankSelect').select_option('18')
+ assert page.locator('#holeRankRows tbody tr').count()==8
+ assert page.locator('#holeRankRows .selected-hole-rank').count()==1
+ page.locator('[data-view=personal]').click()
+ page.locator('#rankSave').fill('5')
+ assert page.locator('#rankSaveValue').inner_text()=='5타 절감'
+ assert page.locator('#rankSimulation tbody tr').count()==3
  assert page.locator('#scorecard .scorecell').count()==18
  assert page.locator('#matchplay .scorecell').count()==18
  assert page.locator('#dream .scorecell').count()==18
