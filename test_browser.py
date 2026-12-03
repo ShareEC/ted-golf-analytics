@@ -217,7 +217,7 @@ with sync_playwright() as p:
   h=int(url.split('/')[-2])
   if h==2:
    route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
-  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':145 if h==6 else 220+h,'ground':'그린' if h==6 else ('페어웨이' if h%2 else '러프'),'x':123,'y':456},{'distance':4 if h==6 else 110,'ground':'홀인' if h==6 else '그린'}])
+  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':145 if h==6 else 220+h,'ground':'그린' if h==6 else ('페어웨이' if h%2 else '러프'),'x':123,'y':456},{'distance':4 if h==6 else 110,'ground':'그린'},{'distance':2,'ground':'그린'},{'distance':1,'ground':'홀인'}])
  tee.route('https://tee-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
  tee.route('https://fairway.golfzon.com/**',tee_response)
  tee.route('https://lobby.golfzon.com/**',shot_response)
@@ -243,12 +243,21 @@ with sync_playwright() as p:
  assert tee.locator('#approachDetails .approach-band').count()==6
  assert '100.0%' in tee.locator('#approachDetails').inner_text()
  assert 'HTTP 503' in tee.locator('#approachDetails').inner_text()
+ tee.locator('#puttingPanel > summary').click()
+ assert '36타' in tee.locator('#puttingSummary').inner_text()
+ assert tee.locator('#puttingSummary tbody tr').count()==18
+ tee.locator('#puttingLoad').click()
+ tee.wait_for_function("document.getElementById('puttingStatus').textContent.includes('일부 홀 미수신')")
+ assert len(shot_requests)==18
+ assert '엄격 일치 14홀' in tee.locator('#puttingDetails').inner_text()
+ assert 'HTTP 503' in tee.locator('#puttingDetails').inner_text()
  tee.locator('#player').select_option('1')
+ assert tee.locator('#puttingDetails').inner_text()==''
  assert tee.locator('#approachDetails').inner_text()==''
  assert tee.locator('#teeDetails').inner_text()==''
- assert len(shot_requests)==17
+ assert len(shot_requests)==18
  assert tee.locator('#teeDetails').inner_text()==''
- assert len(shot_requests)==17
+ assert len(shot_requests)==18
  assert not tee_errors,tee_errors
  tee.close()
  b.close()
