@@ -16,5 +16,25 @@ const axes=[['avgDistance','티샷 거리',true],['fir','FIR',true],['gir','GIR'
 function latest(ds){const map=new Map();for(const r of ds.rounds){const old=map.get(r.player);if(!old||Date.parse(r.date)>Date.parse(old.date))map.set(r.player,r)}return [...map.values()].map(metric);}
 function course(m){return Array.from({length:18},(_,i)=>{let h=m.map(r=>r.holes[i]);return {no:i+1,par:h[0].par,avg:mean(h.map(x=>x.score)),birdie:pct(h.filter(x=>x.score<=-1).length,h.length),double:pct(h.filter(x=>x.score>=2).length,h.length),best:Math.min(...h.map(x=>x.score)),n:h.length}})}
 function histories(ds,player){return ds.rounds.filter(r=>r.player===player).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)).map(metric)}
-root.Golf={num,mean,sd,pct,validate,dataset,metric,percentile,axes,latest,course,histories};if(typeof module!=='undefined')module.exports=root.Golf;
+
+/* Compare the selected representative round with OTHER valid players, not itself. */
+function insights(p,players){
+ const peers=players.filter(x=>x.player!==p.player),minPeers=2;
+ const defs=[['total','상대타수',false,'타'],['avgDistance','평균 티샷 거리',true,'m'],['fir','FIR',true,'%p'],['gir','GIR',true,'%p'],['parSave','파 이하 비율',true,'%p'],['three','3퍼트 이상 비율',false,'%p'],['double','더블보기 이상 비율',false,'%p'],['scramble','스크램블링 근사',true,'%p'],['putts','총 퍼트',false,'타']];
+ const comparison=defs.map(([key,label,up,unit])=>{
+  const values=peers.map(x=>x[key]).filter(Number.isFinite),v=Number.isFinite(p[key])?p[key]:null,avg=values.length>=minPeers?mean(values):null;
+  const delta=v!==null&&avg!==null?v-avg:null;
+  return {key,label,unit,up,value:v,avg,delta,n:values.length,advantage:delta===null?null:(up?delta:-delta),percentile:percentile(v,players.map(x=>x[key]),up)};
+ });
+ const comparable=comparison.filter(x=>x.percentile!==null&&x.advantage!==null);
+ const strengths=comparable.filter(x=>x.advantage>0&&x.percentile>=60).sort((a,b)=>b.percentile-a.percentile).slice(0,3);
+ const weaknesses=comparable.filter(x=>x.advantage<0&&x.percentile<=40).sort((a,b)=>a.percentile-b.percentile).slice(0,3);
+ const rows=p.holes.map(h=>{const others=peers.map(x=>x.holes.find(y=>y.no===h.no)).filter(x=>x&&x.par===h.par&&Number.isFinite(x.score)),avg=others.length>=minPeers?mean(others.map(x=>x.score)):null;return {no:h.no,par:h.par,score:h.score,putts:h.putts,avg,n:others.length,delta:avg===null?null:h.score-avg,extraPutts:Math.max(0,h.putts-2)};});
+ const worst=rows.filter(h=>h.delta!==null&&h.delta>1e-9).sort((a,b)=>b.delta-a.delta||a.no-b.no).slice(0,3);
+ const best=rows.filter(h=>h.delta!==null&&h.delta< -1e-9).sort((a,b)=>a.delta-b.delta||a.no-b.no).slice(0,3);
+ const parGroups=[3,4,5].map(par=>{const hs=rows.filter(h=>h.par===par),valid=hs.length&&hs.every(h=>h.delta!==null);return {par,n:hs.length,value:mean(hs.map(h=>h.score)),avg:valid?mean(hs.map(h=>h.avg)):null,delta:valid?mean(hs.map(h=>h.delta)):null};});
+ const puttSave=rows.reduce((n,h)=>n+h.extraPutts,0),bigHoles=rows.filter(h=>h.score>=2).sort((a,b)=>b.score-a.score||a.no-b.no);
+ return {peerCount:peers.length,comparison,strengths,weaknesses,rows,worst,best,parGroups,puttSave,bigHoles};
+}
+root.Golf={insights,num,mean,sd,pct,validate,dataset,metric,percentile,axes,latest,course,histories};if(typeof module!=='undefined')module.exports=root.Golf;
 })(typeof globalThis==='undefined'?this:globalThis);
