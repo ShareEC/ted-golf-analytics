@@ -27,5 +27,5 @@ function exportPlayerCard(){
  text(ds.eventName,60,1186,28,t.soft);text(p.date||'날짜 미확인',60,1224,24,t.soft);text('단일 비교 라운드 · 비공식 · 유효 능력치 '+m.rating.valid+'/6',60,1260,22,t.soft);
  cv.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='TED-player-card.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'image/png');
 }
-$('downloadCard').addEventListener('click',exportPlayerCard);
-$('cardTheme').addEventListener('change',()=>{if(ms?.length)renderPlayerCard(ms[+$('player').value]||ms[0])});
+document.getElementById('downloadCard').addEventListener('click',exportPlayerCard);
+document.getElementById('cardTheme').addEventListener('change',()=>{if(ms?.length)renderPlayerCard(ms[+$('player').value]||ms[0])});
