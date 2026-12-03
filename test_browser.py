@@ -66,7 +66,13 @@ with sync_playwright() as p:
  page.set_content(html);page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
  assert page.locator('#player option').count()==3
  assert '테스트1' in page.locator('#player').inner_text()
- page.locator('#live').click();page.wait_for_function("document.getElementById('player').options[0].textContent.includes('테스트1')")
+ page.locator('#player').select_option('1');page.locator('#rival').select_option('2');page.locator('[data-view=personal]').click()
+ assert page.locator('#peerMetrics tbody tr').count()==9
+ assert page.locator('#holeInsights .personal-hole').count()==18
+ assert page.locator('#practiceGoals .practice-item').count()>=1
+ page.locator('#live').click();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
+ assert page.locator('#player').input_value()=='1';assert page.locator('#rival').input_value()=='2';assert page.locator('#view-personal').is_visible();assert page.locator('#rankPanel').is_hidden()
+ page.locator('#live').click();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=403,headers={'Access-Control-Allow-Origin':'*'}));page.locator('#live').click();page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')")
  assert page.locator('#mode').inner_text()=='미연결';assert page.locator('#views').is_hidden();assert not errs,errs
  # Rank-only fallback: summary/rank succeeds, scorecards fail.
