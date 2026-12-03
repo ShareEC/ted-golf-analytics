@@ -12,5 +12,13 @@ function challenges(p){return [
  ['fir','페어웨이 정복','FIR 70% 이상',p.fir,70,true,'%']
  ].map(([id,title,rule,value,target,up,unit])=>({id,title,rule,value,target,unit,done:Number.isFinite(value)?(up?value>=target:value<=target):null}));}
 function similar(p,ms){const axes=root.Golf.axes;const valid=axes.map(([key,,up])=>({key,up,values:ms.map(m=>m[key])}));const pv=valid.map(x=>root.Golf.percentile(p[x.key],x.values,x.up));return ms.filter(m=>m.player!==p.player).map(m=>{const mv=valid.map(x=>root.Golf.percentile(m[x.key],x.values,x.up)), dif=pv.flatMap((v,i)=>v!==null&&mv[i]!==null?[(v-mv[i])**2]:[]);return {player:m.player,n:dif.length,score:dif.length===6?100-Math.sqrt(dif.reduce((a,b)=>a+b,0)/dif.length):null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score||a.player.localeCompare(b.player));}
-root.Extras={challenges,similar};if(typeof module!=='undefined')module.exports=root.Extras;
+
+function cardRating(p,players){
+ const G=root.Golf;
+ const defs=[['avgDistance','비거리',true],['fir','페어웨이 적중',true],['gir','그린 적중',true],['parSave','파 이하 비율',true],['three','3퍼트 억제',false],['double','더블보기 억제',false]];
+ const dimensions=defs.map(([key,label,up])=>{const values=players.map(m=>m[key]).filter(v=>Number.isFinite(v)&&(key!=='avgDistance'||v>0)),value=key==='avgDistance'&&!(p[key]>0)?null:p[key];return {key,label,n:values.length,score:G.percentile(value,values,up)}});
+ const valid=dimensions.filter(d=>d.score!==null).length;
+ return {dimensions,valid,overall:valid===dimensions.length?G.mean(dimensions.map(d=>d.score)):null};
+}
+root.Extras={challenges,similar,cardRating};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
