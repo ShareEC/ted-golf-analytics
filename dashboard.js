@@ -153,7 +153,8 @@ function renderShotPanels(){
  renderTee();renderApproach();renderPutting();
  const p=ms?.[+$('player').value],locked=!!(teeView?.busy||approachView?.busy||puttingView?.busy);
  const enabled=ds?.kind==='best'&&p&&teeSource?.available(p.player)&&!locked;
- for(const id of ['teeLoad','approachLoad','puttingLoad'])$(id).disabled=!enabled;
+ for(const id of ['teeLoad','approachLoad','puttingLoad','reportLoad'])$(id).disabled=!enabled;
+ renderPersonalReport();
 }
 function renderPutting(){
  const p=ms?.[+$('player').value];
@@ -179,6 +180,57 @@ async function loadSelectedPutting(){
  finally{if(current()){v.busy=false;puttingAbort=null;renderShotPanels();}}
 }
 
+
+function renderPersonalReport(){
+ const p=ms?.[+$('player').value];if(!p)return;
+ const detail=v=>v?.name===p.player?v.result:null;
+ const r=Extras.personalReport(p,ms,{tee:detail(teeView),approach:detail(approachView),putting:detail(puttingView)}),t=r.details.tee,a=r.details.approach,u=r.details.putting;
+ const signed=(v,d=1)=>Number.isFinite(v)?(v>0?'+':'')+fmt(v,d):'—';
+ const value=(v,unit)=>Number.isFinite(v)?fmt(v,1)+unit:'—',delta=(v,unit)=>Number.isFinite(v)?signed(v)+unit:'—';
+ const source=ds.kind==='demo'?'DEMO · 가상 데이터':ds.kind==='history'?'제공 이력의 최신 라운드':'BEST · 대표 라운드';
+ const compList=list=>list.length?'<ul class="report-list">'+list.map(x=>'<li><b>'+esc(x.label)+'</b> · '+value(x.value,x.unit==='%p'?'%':x.unit)+' / 타 선수 평균 '+value(x.avg,x.unit==='%p'?'%':x.unit)+' · 차이 '+delta(x.delta,x.unit)+' · 백분위 '+fmt(x.percentile,0)+'</li>').join('')+'</ul>':'<p class="small">해당 기준의 확인된 항목 없음</p>';
+ const rows=r.losses.map(h=>'<tr><td>'+h.no+'H</td><td>'+sign(h.score)+'</td><td>'+signed(h.avg)+'</td><td>'+signed(h.delta)+'</td><td>'+signed(h.puttDelta)+'</td><td>'+signed(h.nonPuttDelta)+'</td></tr>').join('');
+ const block=(title,content)=>'<section class="report-block"><h3>'+title+'</h3>'+content+'</section>';
+ const status=(x,description)=>x?esc(description):'상세 미조회';
+ const shotInfo='<div class="report-domains">'+[
+ ['티샷','평균 비거리 '+value(p.avgDistance>0?p.avgDistance:null,'m')+' · FIR '+percent(p.fir),status(t,t?'수신 '+t.received+'/'+t.expected+'홀 · 유효 거리 '+t.distanceN+'홀 · 거리 표준편차 '+value(t.sd,'m')+' · 확인 지면 '+t.groundN+'홀 중 위험 지면 '+t.risk+'홀':'')],
+ ['어프로치','API GIR '+percent(p.gir),status(a,a?'수신 '+a.received+'/'+a.expected+'홀 · 공략 후보 그린/홀인 '+a.summary.hits+'/'+a.summary.n+'샷 · Par 3 첫 샷 '+a.par3Summary.hits+'/'+a.par3Summary.n+'홀':'')],
+ ['퍼팅','총 '+r.putt.total+'타 · 3퍼트 이상 '+r.putt.counts[3]+'홀',status(u,u?'수신 '+u.received+'/'+u.expected+'홀 · 엄격 일치 '+u.accepted+'홀 · 첫 퍼트 후보 '+u.firstN+'홀':'')]
+ ].map(([n,b,d])=>'<div><b>'+n+'</b><p>'+esc(b)+'</p><small>'+d+'</small></div>').join('')+'</div>';
+ const target=r.goal?'다음 목표 TOP '+r.goal.k+' · '+r.goal.need+'타 절감 필요 (공동 순위 포함)':r.rank.current===1?'현재 표본 공동 1위 이내':'현재 표본에서 추가 TOP 목표 없음';
+ $('reportBody').innerHTML='<div class="report-heading"><p class="eyebrow small">PERSONAL PERFORMANCE REPORT</p><h2>'+esc(p.player)+'</h2><p class="small">'+esc(ds.eventName)+' · '+esc(p.date||'라운드 날짜 미확인')+' · '+esc(source)+' · 비공식</p></div><div class="grid report-kpis">'+kpi('상대타수',sign(p.total),'총 '+p.strokes+'타')+kpi('표본 순위',r.rank.current+'위',r.rank.n+'명 · 공식 타이브레이크 미반영')+kpi('종합 백분위',fmt(r.rating.overall,1),r.rating.valid+'/6 지표 확인')+kpi('최대 2퍼트 가정',r.putt.cap2+'타 절감','가상 '+sign(r.puttRank.score)+' · '+r.puttRank.rank+'위')+'</div>'+
+ block('1. 대회 내 강점과 개선 지표','<div class="report-two"><div><h4>강점</h4>'+compList(r.strengths)+'</div><div><h4>개선 후보</h4>'+compList(r.weaknesses)+'</div></div><p class="small">다른 유효 참가자 2명 이상, 유리한 백분위 ≥60 / 불리한 백분위 ≤40 및 평균 차이 기준. 총 퍼트는 그린 도달 위치에도 영향을 받습니다.</p>')+
+ block('2. 영역별 경기력',shotInfo+'<p class="small">상세는 조회된 표본만 표시합니다. 클럽·목표 거리·퍼트 시작 거리·인과 관계는 확인하지 않습니다.</p>')+
+ block('3. 평균 대비 타수 차이','<div class="grid">'+kpi('전체 타수 차이',delta(r.delta,'타'))+kpi('퍼트 차이',delta(r.puttDelta,'타'))+kpi('비퍼트 차이',delta(r.nonPuttDelta,'타'))+'</div><p class="small">전체 차이 = 퍼트 차이 + 비퍼트 차이. 본인 제외 동일 홀 평균 대비 산술 분해(양수 = 더 많은 타수). 비퍼트는 페널티를 포함할 수 있으며 티샷·어프로치 손실을 분리한 값이 아닙니다. 모든 홀에 비교 대상이 2명 이상일 때 합계 표시.</p><h4>평균보다 타수가 많은 홀 TOP 5</h4><div class="tablewrap"><table><thead><tr><th>홀</th><th>내 상대타수</th><th>타 선수 평균</th><th>전체 차이</th><th>퍼트 차이</th><th>비퍼트 차이</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(rows?'':'<p class="small">비교 표본 부족 또는 해당 홀 없음</p>'))+
+ block('4. 연습 우선순위 TOP 3',r.priorities.length?'<ol class="report-priorities">'+r.priorities.map(x=>'<li><b>'+esc(x.label)+'</b><small>'+esc(x.reason)+'</small><p>'+esc(x.action)+'</p></li>').join('')+'</ol><p class="small">퍼트 상한 개선 → 큰 스코어 → 비교 취약 지표 순의 규칙 기반 제안입니다. 절감 타수 예측이나 스윙 진단이 아닙니다.</p>':'<p>현재 기준에서 우선 개선 항목을 특정할 수 없습니다. 데이터 부족 또는 확인된 약점 없음.</p>')+
+ block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v0.9.0 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
+ $('reportStatus').textContent=(puttingView?.busy||teeView?.busy||approachView?.busy)?'샷 상세 조회 진행 중':(!teeSource?.available(p.player)?'스코어카드 기반 리포트 · 상세 샷 조회 불가':(t&&a&&u?'세 영역 상세 결과 반영 · 수신 및 유효 표본 수 확인':'스코어카드 기반 리포트 · 미조회 상세는 별도 표시'));
+}
+async function loadSelectedReport(){
+ const p=ms?.[+$('player').value],source=teeSource;
+ if(!p||!source?.available(p.player)||teeView?.busy||approachView?.busy||puttingView?.busy)return;
+ const v=puttingView,t=teeView,a=approachView,ctrl=new AbortController();puttingAbort=ctrl;v.busy=true;renderShotPanels();
+ const current=()=>puttingView===v&&teeView===t&&approachView===a&&teeSource===source&&!ctrl.signal.aborted;
+ try{
+  const data=await source.loadPutting(p.player,(n,total)=>{if(current())$('reportStatus').textContent='통합 샷 조회 '+n+'/'+total+'홀';},ctrl.signal);
+  if(current()){
+   const eligible=data.rows.filter(h=>h.par>=4).map(({shots,...h})=>({...h,distance:shots[0]?.distance??null,ground:shots[0]?.ground??''}));
+   t.result=Extras.teeAnalysis(eligible,eligible.length);a.result=Extras.approachAnalysis(data.rows,data.expected);v.result=Extras.puttingShots(data.rows,data.expected);
+   for(const x of [t,a,v])x.message=x.result.received===x.result.expected?'통합 조회 완료 · 유효 표본 수 확인':'일부 홀 미수신 · 확인된 데이터만 분석';
+  }
+ }catch(e){if(current())v.message='통합 샷 조회 실패 · 기존 결과 유지';}
+ finally{if(current()){v.busy=false;puttingAbort=null;renderShotPanels();if(v.message.startsWith('통합 샷 조회 실패'))$('reportStatus').textContent=v.message;}}
+}
+function printPersonalReport(){
+ const p=ms?.[+$('player').value];if(!p)return;
+ if(ds.kind!=='demo'&&!confirm('선수 기록이 포함된 리포트를 인쇄 또는 PDF 저장할 권한을 확인했습니까?'))return;
+ renderPersonalReport();
+ const root=$('printReport');root.innerHTML=$('reportBody').innerHTML;document.body.classList.add('report-print');
+ const cleanup=()=>{document.body.classList.remove('report-print');root.innerHTML='';};
+ window.addEventListener('afterprint',cleanup,{once:true});
+ try{window.print()}catch(e){cleanup();$('reportStatus').textContent='인쇄 기능을 실행하지 못했습니다.';}
+}
+
 function updateSelection(){
  const p=ms?.[+$('player').value];
  $('selectionHint').textContent=p? p.player+' · '+sign(p.total)+' · '+(p.date||'날짜 미확인'):'';
@@ -190,4 +242,4 @@ function updateSelection(){
 function dashboardData(){for(const id of ['toolbar','selectionBar','viewNav','views'])$(id).hidden=false;$('mode').dataset.kind=ds.kind;$('status').dataset.state='success';$('rankSearch').value='';showRank(ms.map(m=>({name:m.player,rank:m.officialRank??1+ms.filter(x=>x.total<m.total).length,score:m.total})).sort((a,b)=>a.rank-b.rank),ds.kind==='demo'?'가상 데이터 · 공식 순위 아님':ds.kind==='history'?'제공 이력의 최신 라운드 · 표본 순위':'분석 가능 대표 라운드 · 공식 순위가 없으면 표본 순위');updateSelection();switchView(activeView,false);}
 function startLive(){savePreference();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
 function rankReceived(rows,meta){$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명 / ${meta.roundCount??'미확인'}라운드` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
-function initDashboard(){initSnapshots();$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
+function initDashboard(){initSnapshots();$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
