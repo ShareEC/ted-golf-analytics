@@ -87,14 +87,15 @@ with sync_playwright() as p:
  page.locator('#rival').select_option('0');assert '다른 상대' in page.locator('#matchplay').inner_text()
  page.locator('#rival').select_option('1')
  assert page.locator('#challengeList .challenge').count()==10
- page.locator('#player').select_option('1');page.locator('[data-view=personal]').click();assert '버디' in page.locator('#playerCard .card-name').inner_text()
+ page.locator('#player').select_option(label='버디');page.locator('[data-view=personal]').click()
  assert page.locator('#playerCard .card-abilities>div').count()==6
  assert page.locator('#playerCard .card-medals>div').count()==3
- assert page.locator('#personalQuickName').inner_text()=='버디'
+ assert page.locator('#personalQuickName').text_content().strip()=='버디'
  assert page.locator('#personalQuick .kpi').count()==4
  assert page.locator('#collectPanel').get_attribute('open') is None
  page.locator('#collectPanel > summary').click()
  assert page.locator('#cardTheme').is_visible()
+ assert page.locator('#playerCard .card-name').text_content().strip()=='버디'
  page.locator('#cardTheme').select_option('navy')
  assert '--card-bg:#14233e' in page.locator('#playerCard .collect-card').get_attribute('style')
  # Programmatic tab click avoids Playwright auto-scrolling the clicked element into view first.
