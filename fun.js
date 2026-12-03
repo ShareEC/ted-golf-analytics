@@ -1,0 +1,8 @@
+(function(root){'use strict';
+function streak(holes,fn){let best=0,cur=0;for(const h of holes){cur=fn(h)?cur+1:0;best=Math.max(best,cur)}return best;}
+function extras(r){const h=r.holes, count=fn=>h.filter(fn).length;let chances=0,saves=0;for(let i=1;i<h.length;i++)if(h[i-1].score>0){chances++;if(h[i].score<=0)saves++}return {parStreak:streak(h,x=>x.score<=0),birdStreak:streak(h,x=>x.score<0),recoveryN:chances,recovery:chances?saves/chances*100:null,birdies:count(x=>x.score<0),eagles:count(x=>x.score<=-2),bounce:saves};}
+function match(a,b){let w=0,l=0,t=0;const rows=a.holes.map((h,i)=>{const other=b.holes[i].score,v=Math.sign(other-h.score);if(v>0)w++;else if(v<0)l++;else t++;return {no:h.no,a:h.score,b:other,v,lead:w-l}});return {w,l,t,rows};}
+function dream(ms){return ms[0].holes.map((h,i)=>{const score=Math.min(...ms.map(m=>m.holes[i].score));return {no:h.no,score,players:ms.filter(m=>m.holes[i].score===score).map(m=>m.player)}});}
+function character(p,ms){const g=root.Golf;const dims=[['avgDistance','🚀 장타 공격형',true],['fir','🎯 페어웨이 스나이퍼',true],['gir','⛳ 그린 헌터',true],['double','🛡️ 철벽 수비형',false],['three','🪄 퍼팅 방어형',false],['birdie','🔥 버디 사냥꾼',true],['backDelta','⚡ 후반 강자',false],['parStreak','🏔️ 파 행진형',true]];const ranked=dims.map(([key,label,up])=>({key,label,v:g.percentile(p[key],ms.map(x=>x[key]),up)})).filter(x=>x.v!==null).sort((a,b)=>b.v-a.v);if(!ranked.length)return {label:'분석 표본 부족',v:null};if(ranked[0].v<65)return {label:'🌱 균형 탐색형',v:ranked[0].v};return ranked[0];}
+root.Fun={extras,match,dream,character};if(typeof module!=='undefined')module.exports=root.Fun;
+})(typeof globalThis==='undefined'?this:globalThis);

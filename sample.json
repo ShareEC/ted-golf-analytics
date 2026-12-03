@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "kind": "demo",
+  "eventName": "정규화 가상 예제",
+  "courseKey": "sample-course",
+  "rounds": [
+    {
+      "player": "가상 A",
+      "roundKey": "demo-0",
+      "date": "2026-11-20",
+      "avgDistance": 220,
+      "fir": 50,
+      "gir": 77.77777777777779,
+      "holes": [
+        {
+          "no": 1,
+          "par": 4,
+          "score": 1,
+          "putts": 2
+        },
+        {
+          "no": 2,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 3,
+          "par": 3,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 4,
+          "par": 5,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 5,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 6,
+          "par": 4,
+          "score": 1,
+          "putts": 2
+        },
+        {
+          "no": 7,
+          "par": 3,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 8,
+          "par": 5,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 9,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 10,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 11,
+          "par": 3,
+          "score": 1,
+          "putts": 2
+        },
+        {
+          "no": 12,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 13,
+          "par": 5,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 14,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 15,
+          "par": 3,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 16,
+          "par": 4,
+          "score": 1,
+          "putts": 2
+        },
+        {
+          "no": 17,
+          "par": 5,
+          "score": 0,
+          "putts": 2
+        },
+        {
+          "no": 18,
+          "par": 4,
+          "score": 0,
+          "putts": 2
+        }
+      ]
+    }
+  ]
+}

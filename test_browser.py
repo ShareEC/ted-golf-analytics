@@ -1,0 +1,58 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import json
+base=Path(__file__).resolve().parent
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+ page=b.new_page(viewport={'width':1360,'height':1000})
+ errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
+ html=(base/'index.html').read_text()
+ for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
+  html=html.replace(f'<script src="{name}"></script>', '<script>'+ (base/name).read_text()+'</script>')
+ page.set_content(html);assert page.locator('#mode').inner_text()=='미연결';assert page.locator('#views').is_hidden();page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#teamBattle .scorecell').count()==18;assert page.locator('#recommendedRivals button').count()==3
+ assert page.locator('#mode').inner_text().startswith('DEMO')
+ assert page.locator('#scorecard .scorecell').count()==18
+ assert page.locator('#matchplay .scorecell').count()==18
+ assert page.locator('#dream .scorecell').count()==18
+ assert page.locator('#historyPanel').is_hidden()
+ page.locator('#rival').select_option('0');assert '다른 상대' in page.locator('#matchplay').inner_text()
+ page.locator('#rival').select_option('1')
+ assert page.locator('#challengeList .challenge').count()==10
+ assert page.locator('#partnerResults button[data-partner]').count()==7
+ assert page.locator('#partnerDetail .scorecell').count()==18
+ page.locator('#partnerResults button[data-partner]').last.click()
+ assert page.locator('#partnerDetail .scorecell').count()==18
+ page.locator('#player').select_option('1');page.locator('[data-view=personal]').click();assert '버디' in page.locator('#playerCard .card-name').inner_text()
+ with page.expect_download() as dl:
+  page.locator('#downloadCard').click()
+ dl.value.save_as('/mnt/data/ted_player_card_v0.5.png')
+ assert Path('/mnt/data/ted_player_card_v0.5.png').read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+ page.locator('#player').select_option('0')
+ page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_preview.png',full_page=True)
+ page.set_viewport_size({'width':390,'height':844});
+ for view in ['overview','personal','compare','battle','course','info']:
+  page.locator('[data-view='+view+']').click();assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),view
+ page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_mobile.png',full_page=True)
+ # Mock response to test adapter contract; not live verification.
+ def respond(route):
+  url=route.request.url
+  if '/summary' in url: data={'ccInfo':[{'tsCode':'123'}],'wtmName':'테스트','joinCount':3,'roundCount':7}
+  elif '/rank/' in url: data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
+  else: data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':0,'puttingCount':2} for i in range(1,19)]}
+  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
+ page.route('https://fairway.golfzon.com/**',respond)
+ page.locator('details').first.evaluate('(e)=>e.open=true');page.locator('#permission').check();page.locator('#live').click();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
+ assert page.locator('#player option').count()==3
+ assert '참가자 01' in page.locator('#player').inner_text()
+ page.locator('#names').check();page.locator('#live').click();page.wait_for_function("document.getElementById('player').options[0].textContent.includes('테스트1')")
+ page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=403,headers={'Access-Control-Allow-Origin':'*'}));page.locator('#live').click();page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')")
+ assert page.locator('#mode').inner_text()=='미연결';assert page.locator('#views').is_hidden();assert not errs,errs
+ # Rank-only fallback: summary/rank succeeds, scorecards fail.
+ page.unroute('https://fairway.golfzon.com/**')
+ def partial(route):
+  if '/scorecard/' in route.request.url:route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'})
+  else:respond(route)
+ page.route('https://fairway.golfzon.com/**',partial);page.locator('#live').click();page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')")
+ assert page.locator('#mode').inner_text()=='LIVE · 순위 수신';assert page.locator('#rankRows tbody tr').count()==3;assert '테스트1' in page.locator('#rankRows').inner_text();assert page.locator('#views').is_hidden();assert page.locator('#rankRows button').count()==0;assert not errs,errs
+ print('Browser: player card PNG, achievements, partner details, demo, 18-hole cards, rivalry, mobile overflow, mocked API, nicknames, failure handling PASS')
+ b.close()
