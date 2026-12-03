@@ -32,6 +32,19 @@ with sync_playwright() as p:
   assert vals==sorted(vals,reverse=reverse),key
  page.locator('#rankSort').select_option('rank')
  page.locator('[data-view=compare]').click()
+ # Award filtering, linked player navigation and personal podium collection.
+ page.locator('[data-view=overview]').click()
+ assert page.locator('#awards .podium-card').count()==18
+ page.locator('#awardGroup').select_option('putt')
+ assert page.locator('#awards .podium-card').count()==2
+ page.locator('#awardGroup').select_option('all')
+ first_award=page.locator('#awards [data-award-player]').first
+ selected=first_award.get_attribute('data-award-player')
+ first_award.click()
+ assert page.locator('#view-personal').is_visible()
+ assert page.locator('#player').input_value()==selected
+ assert page.locator('#myAwards .my-title').count()>=1
+ page.locator('#player').select_option('0');page.locator('#rival').select_option('1');page.locator('[data-view=compare]').click()
  assert page.locator('#mode').inner_text().startswith('DEMO')
  assert page.locator('#scorecard .scorecell').count()==18
  assert page.locator('#matchplay .scorecell').count()==18
