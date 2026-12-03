@@ -375,6 +375,7 @@ footer .icon{width:15px;height:15px;margin-right:6px;vertical-align:-3px;color:v
   *{transition:none!important}
 }
 #dataPanel{padding-top:16px;padding-bottom:16px}#dataPanel .data-head{margin-bottom:0}#dataPanel #live{margin:0 0 0 auto;min-height:40px}#dataPanel #status{margin-top:10px}#sourceTools{margin-top:12px}#sourceTools[hidden]{display:none!important}@media(max-width:540px){#dataPanel #live{width:auto;margin-left:auto}#dataPanel .data-head h2{font-size:16px}#dataPanel .data-head{gap:8px}#dataPanel #status{font-size:12px}}
+.analysis-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 12px}.analysis-filters label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}.analysis-filters select{max-width:100%;min-height:36px}.analysis-filters .searchlabel{margin:0}.course-detail{min-width:0}.course-detail .analysis-filters{justify-content:flex-end}@media(max-width:600px){.analysis-filters{align-items:stretch}.analysis-filters label{flex:1 1 100%}.analysis-filters input,.analysis-filters select{flex:1;min-width:0}.course-detail .analysis-filters{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -455,7 +456,7 @@ footer .icon{width:15px;height:15px;margin-right:6px;vertical-align:-3px;color:v
 <section class="panel" hidden="" id="rankPanel">
 <div class="sectionhead"><h2>참가자 순위</h2><span class="small" id="rankCount"></span></div>
 <p class="small" id="rankNote"></p>
-<label class="searchlabel">참가자 검색 <input id="rankSearch" placeholder="닉네임으로 검색" type="search"/></label>
+<div class="analysis-filters"><label class="searchlabel">참가자 검색 <input id="rankSearch" placeholder="닉네임으로 검색" type="search"/></label><label>정렬 <select id="rankSort"><option value="rank">대회 순위</option><option value="score">상대타수</option><option value="avgDistance">평균 비거리</option><option value="fir">FIR</option><option value="gir">GIR</option><option value="putts">퍼트 수</option></select></label></div><p class="small">항목별 정렬은 공식 순위를 변경하지 않습니다. 상세 기록이 없는 참가자는 해당 지표의 정렬에서 마지막에 표시합니다.</p>
 <div class="tablewrap" id="rankRows"></div>
 </section>
 <div hidden="" id="views">
@@ -484,7 +485,7 @@ footer .icon{width:15px;height:15px;margin-right:6px;vertical-align:-3px;color:v
 </div>
 <div class="view" data-page="course" hidden="" id="view-course">
 <section class="panel" id="coursePanel"><h2>코스 공략 노트</h2>
-<div class="course-layout"><div class="course-main"><div class="grid" id="courseKpi"></div><p class="small">홀별 평균 오버파. 0(파)을 기준선으로 위는 오버파, 아래(▼)는 언더파이며 주황 막대는 가장 어려운 홀입니다.</p><div class="holebars" id="holebars"></div></div><div class="tablewrap" id="courseTable"></div></div>
+<div class="course-layout"><div class="course-main"><div class="grid" id="courseKpi"></div><p class="small">홀별 평균 오버파. 0(파)을 기준선으로 위는 오버파, 아래(▼)는 언더파이며 주황 막대는 가장 어려운 홀입니다.</p><div class="holebars" id="holebars"></div></div><div class="course-detail"><div class="analysis-filters"><label>홀 정렬 <select id="courseSort"><option value="hole">홀 번호 (1~18)</option><option value="difficulty">난이도 높은 순</option><option value="birdie">버디율 높은 순</option></select></label></div><div class="tablewrap" id="courseTable"></div><p class="small">난이도 순위는 평균 오버파 기준이며 동률은 공동 순위입니다.</p></div></div>
 </section>
 <section class="panel" id="heatPanel"><div class="sectionhead"><div><h2>참가자별 홀 성적 Heatmap</h2><p class="small">해당 홀 전체 표본 평균 대비 차이 (음수 우수, 자기 포함)</p></div><div aria-hidden="true" class="heat-legend"><span>평균보다 좋음</span><i></i><span>나쁨</span></div></div><div class="tablewrap" id="heat"></div></section>
 </div>
@@ -492,7 +493,7 @@ footer .icon{width:15px;height:15px;margin-right:6px;vertical-align:-3px;color:v
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 스코어−퍼트로 추정한 GIR 비율이 공식 집계와 일치(±1%p)할 때에만 스크램블링·버디전환 근사값을 제공합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
 </div>
 </div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.5.1 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.5.2 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
 <script src="metrics.js"></script><script src="api.js"></script><script src="fun.js"></script><script src="extras.js"></script><script src="extra-ui.js"></script><script src="competition.js"></script><script src="competition-ui.js"></script><script src="dashboard.js"></script><script src="app.js"></script>
 </body>
