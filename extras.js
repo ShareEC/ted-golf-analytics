@@ -88,5 +88,28 @@ function snapshotChanges(before,after){
 function playerTimeline(history,scope,name){
  return history.filter(s=>s.scope===scope).map(s=>({at:s.at,row:s.rows.find(r=>r.name===name)||null}));
 }
-root.Extras={challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+function teeGround(g){
+ if(typeof g!=='string'||!g.trim())return 'unknown';
+ if(/OB/i.test(g))return 'ob';
+ if(/패널티|페널티|해저드/.test(g))return 'penalty';
+ if(/드롭|드랍/.test(g))return 'drop';
+ if(/벙커/.test(g))return 'bunker';
+ if(/러프/.test(g))return 'rough';
+ if(/페어웨이/.test(g))return 'fairway';
+ if(/그린|홀인/.test(g))return 'green';
+ if(/에이프런/.test(g))return 'apron';
+ return 'unknown';
+}
+function teeAnalysis(rows,expected){
+ const G=root.Golf;
+ const normalized=rows.map(r=>({...r,category:r.status==='ok'?teeGround(r.ground):'unknown',validDistance:r.status==='ok'&&Number.isFinite(r.distance)&&r.distance>=2})).sort((a,b)=>a.no-b.no);
+ const distances=normalized.filter(r=>r.validDistance).map(r=>r.distance);
+ const outcomes=normalized.filter(r=>r.category!=='unknown');
+ const categories=['fairway','green','apron','rough','bunker','ob','penalty','drop','unknown'].map(key=>({key,count:normalized.filter(r=>r.category===key).length}));
+ const fw=outcomes.filter(r=>r.category==='fairway'),other=outcomes.filter(r=>r.category!=='fairway');
+ const mean=G.mean(distances),sd=G.sd(distances),sorted=distances.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+ return {rows:normalized,expected,received:normalized.filter(r=>r.status==='ok').length,distanceN:distances.length,groundN:outcomes.length,mean,sd,min:distances.length?Math.min(...distances):null,max:distances.length?Math.max(...distances):null,median:sorted.length?sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2:null,range:distances.length?Math.max(...distances)-Math.min(...distances):null,categories,fwRate:G.pct(fw.length,outcomes.length),risk:outcomes.filter(r=>['ob','penalty','drop'].includes(r.category)).length,fwN:fw.length,otherN:other.length,fwScore:fw.length>=2?G.mean(fw.map(r=>r.score)):null,otherScore:other.length>=2?G.mean(other.map(r=>r.score)):null};
+}
+root.Extras={teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
