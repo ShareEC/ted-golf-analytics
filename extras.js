@@ -146,5 +146,43 @@ function approachAnalysis(rows,expected){
  const par3Known=par3.flatMap(h=>h.shot&&h.shot.to!=='drop'?[h.shot]:[]);
  return {expected,received:rows.filter(h=>h.status==='ok').length,shots,summary:summarize(shots),bands,lies,seconds,second:summarize(seconds),par3,par3Summary:summarize(par3Known),unknown,excluded,distanceUnknown:shots.filter(x=>x.distance===null).length,holeRows};
 }
-root.Extras={approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+function puttingSummary(p,players){
+ const G=root.Golf,h=p.holes,peers=players.filter(x=>x.player!==p.player),counts=[0,1,2,3].map(n=>h.filter(x=>n===3?x.putts>=3:x.putts===n).length),total=h.reduce((a,b)=>a+b.putts,0);
+ const groups=[3,4,5].map(par=>{const a=h.filter(x=>x.par===par);return {par,n:a.length,avg:G.mean(a.map(x=>x.putts)),three:a.filter(x=>x.putts>=3).length};});
+ const split=h=>({n:h.length,total:h.reduce((a,b)=>a+b.putts,0),three:h.filter(x=>x.putts>=3).length});
+ const gir=h.filter(x=>x.par+x.score-x.putts<=x.par-2),non=h.filter(x=>!gir.includes(x));
+ const peerMean=peers.length>=2?G.mean(peers.map(x=>x.putts)):null;
+ const holes=h.map(x=>{const a=peers.flatMap(r=>r.holes.filter(y=>y.no===x.no&&y.par===x.par).map(y=>y.putts)),avg=a.length>=2?G.mean(a):null;return {...x,peerAvg:avg,delta:avg===null?null:x.putts-avg};});
+ const cap2=h.reduce((s,x)=>s+Math.max(0,x.putts-2),0),cap3=h.reduce((s,x)=>s+Math.max(0,x.putts-3),0);
+ return {total,avg:G.mean(h.map(x=>x.putts)),counts,threeRate:G.pct(counts[3],h.length),oneRate:G.pct(counts[1],h.length),front:split(h.filter(x=>x.no<=9)),back:split(h.filter(x=>x.no>9)),groups,peerMean,peerN:peers.length,peerDelta:peerMean===null?null:total-peerMean,holes,cap2,cap3,proxy:p.proxy===true,gir:p.proxy===true?{n:gir.length,avg:G.mean(gir.map(x=>x.putts))}:null,nonGir:p.proxy===true?{n:non.length,avg:G.mean(non.map(x=>x.putts))}:null};
+}
+function puttingShots(rows,expected){
+ const G=root.Golf,shots=[],holes=[];
+ for(const h of rows){
+  const list=h.status==='ok'&&Array.isArray(h.shots)?h.shots:[],candidates=[];
+  const text=x=>typeof x?.ground==='string'?x.ground.trim():'';
+  let reason=h.status==='error'?h.reason||'조회 실패':!list.length?'기록 없음':'';
+  // Strict observed sequence: exact green predecessor, green or hole-in destination,
+  // positive recorded movement, terminal hole-in, and count matches scorecard.
+  if(!reason){
+   for(let i=1;i<list.length;i++){
+    if(text(list[i-1])!=='그린')continue;
+    const to=text(list[i]);if(!['그린','홀인'].includes(to)){reason='그린 이후 결과 불명확';break;}
+    if(!Number.isFinite(list[i].distance)||list[i].distance<=0){reason='퍼트 이동 거리 미확인';break;}
+    candidates.push({no:h.no,index:i+1,distance:list[i].distance,hit:to==='홀인'});
+   }
+   if(!reason&&list.some(s=>/컨시드|더블파|드롭|드랍|OB|패널티|페널티|해저드/i.test(text(s))))reason='컨시드·페널티 등 포함';
+   if(!reason&&text(list.at(-1))!=='홀인')reason='명시적 홀인 미확인';
+   if(!reason&&(candidates.length!==h.putts||candidates.some((s,i)=>s.hit&&i!==candidates.length-1)||(candidates.length&&!candidates.at(-1).hit)))reason='스코어카드 퍼트 수/순서 불일치';
+   if(!reason&&candidates.length&&candidates.some((s,i)=>i>0&&s.index!==candidates[i-1].index+1))reason='퍼트 후보 연속성 불일치';
+  }
+  const accepted=!reason;
+  if(accepted)shots.push(...candidates);
+  holes.push({no:h.no,putts:h.putts,accepted,reason:reason||'일치',first:accepted&&candidates.length?candidates[0].distance:null,firstHit:accepted&&candidates.length?candidates[0].hit:null});
+ }
+ const first=holes.filter(h=>h.first!==null),bands=[[0,1,'1m 미만'],[1,2,'1–2m 미만'],[2,3,'2–3m 미만'],[3,5,'3–5m 미만'],[5,10,'5–10m 미만'],[10,Infinity,'10m 이상']].map(([lo,hi,label])=>{const a=shots.filter(s=>s.distance>=lo&&s.distance<hi);return {label,n:a.length,holed:a.filter(s=>s.hit).length};});
+ return {expected,received:rows.filter(h=>h.status==='ok').length,accepted:holes.filter(h=>h.accepted).length,holes,shots,bands,firstN:first.length,firstMean:G.mean(first.map(h=>h.first)),firstHits:first.filter(h=>h.firstHit).length,holed:shots.filter(s=>s.hit).length};
+}
+root.Extras={puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
