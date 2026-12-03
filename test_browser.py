@@ -9,7 +9,7 @@ with sync_playwright() as p:
  html=(base/'index.html').read_text()
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html=html.replace(f'<script src="{name}"></script>', '<script>'+ (base/name).read_text()+'</script>')
- page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.set_content(html);page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#teamBattle .scorecell').count()==18;assert page.locator('#recommendedRivals button').count()==3
+ page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.set_content(html);page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#recommendedRivals button').count()==3
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
  assert page.locator('#courseSort').input_value()=='hole'
@@ -62,14 +62,14 @@ with sync_playwright() as p:
  assert page.locator('#scorecard .scorecell').count()==18
  assert page.locator('#matchplay .scorecell').count()==18
  assert page.locator('#dream .scorecell').count()==18
+ assert page.locator('[data-view=battle], #teamBattle, #partnerPanel, #partnerResults').count()==0
+ assert page.locator('#viewNav [data-view]').count()==5
+ page.locator('[data-view=course]').click();assert page.locator('#dreamPanel').is_visible()
+ page.locator('[data-view=compare]').click();assert page.locator('#rivalRecommendations').is_visible();assert page.locator('#similarPanel').is_visible()
  assert page.locator('#historyPanel').is_hidden()
  page.locator('#rival').select_option('0');assert '다른 상대' in page.locator('#matchplay').inner_text()
  page.locator('#rival').select_option('1')
  assert page.locator('#challengeList .challenge').count()==10
- assert page.locator('#partnerResults button[data-partner]').count()==7
- assert page.locator('#partnerDetail .scorecell').count()==18
- page.locator('#partnerResults button[data-partner]').last.click()
- assert page.locator('#partnerDetail .scorecell').count()==18
  page.locator('#player').select_option('1');page.locator('[data-view=personal]').click();assert '버디' in page.locator('#playerCard .card-name').inner_text()
  with page.expect_download() as dl:
   page.locator('#downloadCard').click()
@@ -78,7 +78,7 @@ with sync_playwright() as p:
  page.locator('#player').select_option('0')
  page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_preview.png',full_page=True)
  page.set_viewport_size({'width':390,'height':844});
- for view in ['overview','personal','compare','battle','course','info']:
+ for view in ['overview','personal','compare','course','info']:
   page.locator('[data-view='+view+']').click();assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),view
  page.locator('[data-view=overview]').click();page.screenshot(path='/mnt/data/ted_golf_analytics_v0.5_mobile.png',full_page=True)
  # Mock response to test adapter contract; not live verification.
@@ -108,5 +108,5 @@ with sync_playwright() as p:
   else:respond(route)
  page.route('https://fairway.golfzon.com/**',partial);page.locator('#live').click();page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')")
  assert page.locator('#mode').inner_text()=='LIVE · 순위 수신';assert page.locator('#rankRows tbody tr').count()==3;assert '테스트1' in page.locator('#rankRows').inner_text();assert page.locator('#views').is_hidden();assert page.locator('#rankRows button[data-player-index]').count()==0;assert not errs,errs
- print('Browser: player card PNG, achievements, partner details, demo, 18-hole cards, rivalry, mobile overflow, mocked API, nicknames, failure handling PASS')
+ print('Browser: player card PNG, achievements, individual comparison, demo, 18-hole cards, rivalry, mobile overflow, mocked API, nicknames, failure handling PASS')
  b.close()
