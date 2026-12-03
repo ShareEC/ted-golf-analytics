@@ -9,7 +9,7 @@ with sync_playwright() as p:
  html=(base/'index.html').read_text()
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html=html.replace(f'<script src="{name}"></script>', '<script>'+ (base/name).read_text()+'</script>')
- page.set_content(html);assert page.locator('#mode').inner_text()=='미연결';assert page.locator('#views').is_hidden();page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#teamBattle .scorecell').count()==18;assert page.locator('#recommendedRivals button').count()==3
+ page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.set_content(html);page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#teamBattle .scorecell').count()==18;assert page.locator('#recommendedRivals button').count()==3
  assert page.locator('#mode').inner_text().startswith('DEMO')
  assert page.locator('#scorecard .scorecell').count()==18
  assert page.locator('#matchplay .scorecell').count()==18
@@ -40,11 +40,11 @@ with sync_playwright() as p:
   elif '/rank/' in url: data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else: data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':0,'puttingCount':2} for i in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
- page.route('https://fairway.golfzon.com/**',respond)
- page.locator('details').first.evaluate('(e)=>e.open=true');page.locator('#permission').check();page.locator('#live').click();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
+ page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',respond)
+ page.set_content(html);page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
  assert page.locator('#player option').count()==3
- assert '참가자 01' in page.locator('#player').inner_text()
- page.locator('#names').check();page.locator('#live').click();page.wait_for_function("document.getElementById('player').options[0].textContent.includes('테스트1')")
+ assert '테스트1' in page.locator('#player').inner_text()
+ page.locator('#live').click();page.wait_for_function("document.getElementById('player').options[0].textContent.includes('테스트1')")
  page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=403,headers={'Access-Control-Allow-Origin':'*'}));page.locator('#live').click();page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')")
  assert page.locator('#mode').inner_text()=='미연결';assert page.locator('#views').is_hidden();assert not errs,errs
  # Rank-only fallback: summary/rank succeeds, scorecards fail.
