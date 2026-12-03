@@ -13,7 +13,7 @@ function renderAwards(){
  const group=$('awardGroup').value;
  const list=awardResults.filter(a=>group==='all'||a.group===group);
  $('awards').innerHTML=list.map(a=>'<article class="podium-card"><header><span class="award-icon">'+esc(a.icon)+'</span><div><h3>'+esc(a.title)+'</h3><p class="small">'+esc(a.rule)+'</p></div></header><p class="small">유효 '+a.n+'명</p>'+(a.reason?'<p class="award-empty">'+esc(a.reason)+'</p>':a.podium.map(r=>'<div class="podium-row"><span class="podium-medal rank-'+r.rank+'">'+r.rank+'위</span><button type="button" class="award-player" data-award-player="'+ms.findIndex(m=>m.player===r.player)+'">'+esc(r.player)+'</button><b>'+esc(awardValue(a,r))+'</b>'+(r.opportunities===null?'':'<small>기회 '+r.opportunities+'홀</small>')+'</div>').join(''))+'</article>').join('');
- $('awards').querySelectorAll('[data-award-player]').forEach(b=>b.onclick=()=>{$('player').value=b.dataset.awardPlayer;player();renderRivals();updateSelection();switchView('personal');$('personalAwardsPanel').scrollIntoView({block:'start'})});
+ $('awards').querySelectorAll('[data-award-player]').forEach(b=>b.onclick=()=>{$('player').value=b.dataset.awardPlayer;player();renderRivals();updateSelection();switchView('personal')});
 }
 function renderPlayerAwards(p){
  const titles=Fun.playerAwards(p.player,awardResults);
