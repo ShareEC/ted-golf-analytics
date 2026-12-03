@@ -1,6 +1,6 @@
 'use strict';
 let ranked=[], rankOrigin='', rankPartial=false, activeView='overview';
-const viewKeys=['overview','personal','compare','course','info'];
+const viewKeys=['overview','personal','compare','course'];
 const prefKey='ted-golf-1340303-selection-v1';
 let lastPreference=null;
 function readPreference(){try{return JSON.parse(sessionStorage.getItem(prefKey)||'null')||lastPreference}catch(e){return lastPreference}}
