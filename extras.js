@@ -111,5 +111,40 @@ function teeAnalysis(rows,expected){
  const mean=G.mean(distances),sd=G.sd(distances),sorted=distances.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
  return {rows:normalized,expected,received:normalized.filter(r=>r.status==='ok').length,distanceN:distances.length,groundN:outcomes.length,mean,sd,min:distances.length?Math.min(...distances):null,max:distances.length?Math.max(...distances):null,median:sorted.length?sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2:null,range:distances.length?Math.max(...distances)-Math.min(...distances):null,categories,fwRate:G.pct(fw.length,outcomes.length),risk:outcomes.filter(r=>['ob','penalty','drop'].includes(r.category)).length,fwN:fw.length,otherN:other.length,fwScore:fw.length>=2?G.mean(fw.map(r=>r.score)):null,otherScore:other.length>=2?G.mean(other.map(r=>r.score)):null};
 }
-root.Extras={teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+/* Shot order follows the returned array as used by the original public shot map.
+ * Distance is achieved shot distance, never assumed to be target distance or carry.
+ * A green attack is a descriptive candidate, not a verified club or intended target. */
+function approachAnalysis(rows,expected){
+ const G=root.Golf,starts=['fairway','rough','bunker','apron'],terminal=['green','holeout'];
+ const ground=g=>{const t=typeof g==='string'?g.trim():'';if(t==='그린')return 'green';if(t==='홀인')return 'holeout';if(/컨시드|더블파|그린|홀인/.test(t)&&!(/에이프런/.test(t)))return 'unknown';return teeGround(t);};
+ const shots=[],par3=[],seconds=[],holeRows=[];let unknown=0,excluded=0;
+ for(const h of rows){
+  const list=h.status==='ok'&&Array.isArray(h.shots)?h.shots:[],candidates=[];
+  const describe=(i,from)=>{const s=list[i],to=ground(s.ground),distance=Number.isFinite(s.distance)&&s.distance>=2?s.distance:null;return {no:h.no,par:h.par,score:h.score,index:i+1,from,to,distance,hit:to==='unknown'?null:terminal.includes(to)};};
+  if(h.par===3){
+   const row=list.length?describe(0,'tee'):null;
+   par3.push({no:h.no,score:h.score,status:h.status,reason:h.reason||'',shot:row});
+  }
+  if(h.par>=4&&list.length>=2){
+   const from=ground(list[0].ground);
+   if(starts.includes(from)){const row=describe(1,from);if(row.to==='drop')excluded++;else seconds.push(row);}
+  }
+  for(let i=1;i<list.length;i++){
+   const from=ground(list[i-1].ground);
+   if(!starts.includes(from)){excluded++;continue;}
+   const row=describe(i,from);
+   if(row.to==='drop'){excluded++;continue;}
+   if(row.hit===null)unknown++;
+   shots.push(row);candidates.push(row);
+  }
+  holeRows.push({no:h.no,par:h.par,score:h.score,status:h.status,reason:h.reason||'',candidates:candidates.length,known:candidates.filter(x=>x.hit!==null).length,hits:candidates.filter(x=>x.hit===true).length});
+ }
+ const summarize=list=>{const valid=list.filter(x=>x.hit!==null);const hits=valid.filter(x=>x.hit===true).length;return {count:list.length,n:valid.length,hits,rate:G.pct(hits,valid.length)};};
+ const bands=[[2,30,'2–29m'],[30,70,'30–69m'],[70,100,'70–99m'],[100,150,'100–149m'],[150,200,'150–199m'],[200,Infinity,'200m 이상']].map(([min,max,label])=>({label,...summarize(shots.filter(x=>x.distance!==null&&x.distance>=min&&x.distance<max))}));
+ const lies=starts.map(key=>({key,...summarize(shots.filter(x=>x.from===key))}));
+ const par3Known=par3.flatMap(h=>h.shot&&h.shot.to!=='drop'?[h.shot]:[]);
+ return {expected,received:rows.filter(h=>h.status==='ok').length,shots,summary:summarize(shots),bands,lies,seconds,second:summarize(seconds),par3,par3Summary:summarize(par3Known),unknown,excluded,distanceUnknown:shots.filter(x=>x.distance===null).length,holeRows};
+}
+root.Extras={approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
