@@ -184,5 +184,34 @@ function puttingShots(rows,expected){
  const first=holes.filter(h=>h.first!==null),bands=[[0,1,'1m 미만'],[1,2,'1–2m 미만'],[2,3,'2–3m 미만'],[3,5,'3–5m 미만'],[5,10,'5–10m 미만'],[10,Infinity,'10m 이상']].map(([lo,hi,label])=>{const a=shots.filter(s=>s.distance>=lo&&s.distance<hi);return {label,n:a.length,holed:a.filter(s=>s.hit).length};});
  return {expected,received:rows.filter(h=>h.status==='ok').length,accepted:holes.filter(h=>h.accepted).length,holes,shots,bands,firstN:first.length,firstMean:G.mean(first.map(h=>h.first)),firstHits:first.filter(h=>h.firstHit).length,holed:shots.filter(s=>s.hit).length};
 }
-root.Extras={puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+/* Descriptive comparison, not strokes gained or a causal diagnosis. */
+function personalReport(p,players,details={}){
+ const G=root.Golf,peers=players.filter(x=>x.player!==p.player),ins=G.insights(p,players),rating=cardRating(p,players),putt=puttingSummary(p,players);
+ const comp=ins.comparison.map(x=>x.key==='avgDistance'&&!(p.avgDistance>0)?{...x,value:null,avg:null,delta:null,advantage:null,percentile:null,n:peers.filter(r=>r.avgDistance>0).length}:x.key==='avgDistance'?(()=>{const values=peers.map(r=>r.avgDistance).filter(v=>Number.isFinite(v)&&v>0),avg=values.length>=2?G.mean(values):null;return {...x,avg,n:values.length,delta:avg===null?null:p.avgDistance-avg,advantage:avg===null?null:p.avgDistance-avg,percentile:rating.dimensions[0].score};})():x);
+ const eligible=comp.filter(x=>x.advantage!==null&&x.percentile!==null);
+ const strengths=eligible.filter(x=>x.advantage>0&&x.percentile>=60).sort((a,b)=>b.percentile-a.percentile).slice(0,3);
+ const weaknesses=eligible.filter(x=>x.advantage<0&&x.percentile<=40).sort((a,b)=>a.percentile-b.percentile).slice(0,3);
+ const rows=p.holes.map(h=>{const other=peers.map(x=>x.holes.find(y=>y.no===h.no&&y.par===h.par)).filter(Boolean),n=other.length,avg=n>=2?G.mean(other.map(x=>x.score)):null,avgPutt=n>=2?G.mean(other.map(x=>x.putts)):null;
+  const delta=avg===null?null:h.score-avg,puttDelta=avgPutt===null?null:h.putts-avgPutt,nonPuttDelta=delta===null?null:delta-puttDelta;
+  return {...h,n,avg,delta,puttDelta,nonPuttDelta,extraPutts:Math.max(0,h.putts-2)};
+ });
+ const comparable=rows.every(h=>h.delta!==null),sum=key=>comparable?rows.reduce((s,h)=>s+h[key],0):null;
+ const losses=rows.filter(h=>h.delta!==null&&h.delta>1e-9).sort((a,b)=>b.delta-a.delta||a.no-b.no).slice(0,5);
+ const big=rows.filter(h=>h.score>=2).sort((a,b)=>b.score-a.score||a.no-b.no);
+ const candidates=[],weak=key=>weaknesses.some(x=>x.key===key),metric=key=>comp.find(x=>x.key===key);
+ // Priority order is an explicit coaching heuristic, not an estimated stroke value.
+ if(putt.cap2>0)candidates.push({id:'putt',label:'3퍼트 이상 줄이기',reason:putt.counts[3]+'홀 · 최대 2퍼트 가정 '+putt.cap2+'타 절감',action:'거리감과 짧은 퍼트 반복 연습. 첫 퍼트 목표는 다음 퍼트를 쉽게 만드는 것.'});
+ if(big.length)candidates.push({id:'risk',label:'큰 스코어 방지',reason:'더블보기 이상 '+big.length+'홀 ('+big.slice(0,3).map(h=>h.no+'H').join(', ')+')',action:'해당 홀 스코어카드와 샷 기록을 확인하고 안전한 목표 지점 및 무리한 복구 샷 회피를 연습.'});
+ if(weak('fir'))candidates.push({id:'tee',label:'티샷 정확도 개선',reason:'FIR 백분위 '+Math.round(metric('fir').percentile),action:'티샷 목표 폭을 정하고 방향성과 안정적인 구질을 우선 연습.'});
+ if(weak('gir'))candidates.push({id:'approach',label:'그린 공략 개선',reason:'GIR 백분위 '+Math.round(metric('gir').percentile),action:'그린 중앙 목표와 거리 구간별 샷 일관성 연습.'});
+ if(weak('avgDistance'))candidates.push({id:'distance',label:'티샷 거리 효율 확인',reason:'비거리 백분위 '+Math.round(metric('avgDistance').percentile),action:'정확도 저하 없이 정타와 볼스피드 효율을 확인.'});
+ if(weak('scramble'))candidates.push({id:'short',label:'그린 주변 복구 연습',reason:'스크램블링 근사 백분위 '+Math.round(metric('scramble').percentile),action:'그린 주변 상황에서 다음 퍼트가 쉬운 위치로 보내는 연습.'});
+ if(!putt.cap2&&weak('putts'))candidates.push({id:'putt',label:'퍼팅 효율 점검',reason:'총 퍼트 백분위 '+Math.round(metric('putts').percentile),action:'그린 도달 위치와 퍼트 수를 함께 확인. 퍼트 수만으로 기술 원인을 단정하지 않음.'});
+ const rank=simulateRank(p,players,0),puttRank=simulateRank(p,players,putt.cap2);
+ const goal=rank.goals.filter(g=>g.need>0&&g.reachable).sort((a,b)=>b.k-a.k)[0]||null;
+ const t=details.tee||null,a=details.approach||null,u=details.putting||null;
+ return {rating,comp,strengths,weaknesses,rows,losses,big,peerCount:peers.length,delta:sum('delta'),puttDelta:sum('puttDelta'),nonPuttDelta:sum('nonPuttDelta'),priorities:candidates.slice(0,3),rank,puttRank,goal,putt,details:{tee:t,approach:a,putting:u}};
+}
+root.Extras={personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
