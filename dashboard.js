@@ -93,12 +93,50 @@ function initSnapshots(){
 
 
 
+
+function renderHoleMap(){
+ const v=holeDetailView,r=v?.result,root=$('holeMapBody'),controls=$('holeMapControls');
+ const usable=r?.status==='ok'&&r.shots.length>0;
+ $('holeMapPanel').hidden=!usable;
+ if(!usable){root.innerHTML='';controls.hidden=true;$('holeMapStatus').textContent='';return;}
+ const ref=v.mapTee||'black',selected=v.mapShot||0,g=Extras.shotMapGeometry(v.no,r.shots,ref);
+ controls.hidden=!g||!g.valid;
+ if(!g||!g.valid){
+  root.innerHTML='';$('holeMapStatus').textContent='티 또는 도달 좌표 부족·범위 불일치로 샷맵을 표시할 수 없습니다. 샷 목록은 유지합니다.';return;
+ }
+ $('holeMapTee').value=ref;
+ $('holeMapShot').innerHTML='<option value="0">전체 샷</option>'+g.points.filter(p=>p.index>0).map(p=>'<option value="'+p.index+'">목록 '+p.index+'번</option>').join('');
+ $('holeMapShot').value=String(g.points.some(p=>p.index===selected)?selected:0);
+ const focus=Number($('holeMapShot').value);
+ const meta=courseLengths?.find(h=>h.no===v.no),url=meta?.mapImage;
+ const safe=typeof url==='string'&&/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(url);
+ const showMap=!!safe&&v.mapImage!==false;
+ $('holeMapImageLoad').disabled=!!lengthAbort||!mediaSource;
+ $('holeMapImageLoad').textContent=lengthAbort?'코스 정보 조회 중…':courseLengths?'코스 배경 다시 확인':'코스 배경 조회';
+ const num=x=>x.toFixed(2),color=p=>['ob','penalty','drop'].includes(Extras.teeGround(p.ground))?'#b6473a':Extras.teeGround(p.ground)==='bunker'?'#ba8937':'#176b4a';
+ const lines=g.segments.map(({from,to})=>'<line x1="'+num(from.x)+'" y1="'+num(from.y)+'" x2="'+num(to.x)+'" y2="'+num(to.y)+'" class="map-segment'+(focus&&focus!==to.index?' muted':'')+'"/>').join('');
+ const points=g.points.map(p=>'<g class="map-point'+(focus&&p.index!==0&&focus!==p.index?' muted':'')+'"><circle cx="'+num(p.x)+'" cy="'+num(p.y)+'" r="'+(focus===p.index&&focus?10:7)+'" fill="'+(p.index?color(p):'#314a3b')+'" stroke="#fff" stroke-width="1.8"/><text x="'+num(p.x)+'" y="'+num(p.y+3)+'" text-anchor="middle">'+(p.index||'T')+'</text><title>'+esc((p.index?'목록 '+p.index+'번':'기준 티')+' · '+(p.ground||'미확인')+(Number.isFinite(p.distance)?' · '+fmt(p.distance,1)+'m':''))+'</title></g>').join('');
+ const detail=g.points.find(p=>p.index===focus&&focus>0);
+ root.innerHTML='<div class="shot-map-frame">'+(showMap?'<img class="shot-map-background" src="'+esc(url)+'" referrerpolicy="no-referrer" alt="골프존 홀 지도">':'')+'<svg viewBox="0 0 351 541" role="img" aria-label="기준 티와 샷 도달 지점의 근사 지도"><defs><pattern id="shotMapGrid" width="35.1" height="35.1" patternUnits="userSpaceOnUse"><path d="M35.1 0H0V35.1" fill="none" stroke="#839a89" stroke-opacity=".25"/></pattern></defs>'+(showMap?'':'<rect width="351" height="541" fill="url(#shotMapGrid)"/>')+lines+points+'</svg></div><p class="small">'+(detail?'목록 '+detail.index+'번 · '+esc(detail.ground||'미확인')+' · '+(Number.isFinite(detail.distance)?fmt(detail.distance,1)+'m':'거리 미확인'):'T = 선택 기준 티 · 숫자 = API 목록 순서')+'</p>';
+ $('holeMapStatus').textContent='근사 투영 '+g.valid+'/'+g.expected+'개 · '+(showMap?'코스 이미지 표시 요청':'코스 이미지 미확인 · 보정 좌표 격자만 표시')+' · 실제 사용 티 미확인';
+ const im=root.querySelector('img');if(im){
+  const hide=()=>{if(!im.isConnected)return;im.hidden=true;$('holeMapStatus').textContent='코스 이미지 로드 또는 비율 확인 실패 · 근사 도달 지점만 표시';};
+  const check=()=>{if(!im.naturalWidth||Math.abs(im.naturalWidth/im.naturalHeight-351/541)>.035)hide();};
+  im.addEventListener('error',hide,{once:true});im.addEventListener('load',check,{once:true});if(im.complete)check();
+ }
+}
+async function loadHoleMapImage(){
+ const v=holeDetailView;if(!v||lengthAbort||!mediaSource)return;
+ if(!courseLengths||!courseLengths.some(h=>h.no===v.no&&h.mapImage)){courseLengths=null;await loadCourseLengths();}
+ if(holeDetailView===v){v.mapImage=true;renderHoleMap();}
+}
+
 let holeDetailView=null,holeDetailAbort=null;
 function resetHoleDetail(){
  holeDetailAbort?.abort();holeDetailAbort=null;holeDetailView=null;
  $('holeShotSelect').value='1';$('holeShotPanel').open=false;
  $('holeShotSummary').innerHTML='';$('holeShotRows').innerHTML='';
- $('holeShotStatus').textContent='';
+ $('holeShotStatus').textContent='';$('holeMapPanel').hidden=true;$('holeMapBody').innerHTML='';
 }
 function renderHoleDetail(){
  const p=ms?.[+$('player').value],source=teeSource;
@@ -115,16 +153,17 @@ function renderHoleDetail(){
  $('holeShotStatus').textContent=v.message||(unsupported?'특수 측정 7·15홀: 스코어카드만 표시합니다.':!available?'이 기록의 실제 샷 조회 정보가 없습니다.':'선택 홀의 샷 목록을 조회할 수 있습니다.');
  for(const b of $('scorecard').querySelectorAll('[data-shot-hole]'))b.setAttribute('aria-pressed',String(Number(b.dataset.shotHole)===h.no&&$('holeShotPanel').open));
  const r=v.result;
- if(!r||r.status!=='ok'){$('holeShotRows').innerHTML='';return;}
+ if(!r||r.status!=='ok'){$('holeShotRows').innerHTML='';renderHoleMap();return;}
  const dist=x=>Number.isFinite(x)?fmt(x,1)+'m':'—';
  const rows=r.shots.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+dist(x.distance)+'</td><td>'+esc(x.ground||'미확인')+'</td><td>—</td><td>—</td></tr>').join('');
  const strokeCount=h.par+h.score;
  $('holeShotRows').innerHTML='<p class="small">스코어카드 '+strokeCount+'타 · API 목록 '+r.shots.length+'개 · 유효 거리 '+r.shots.filter(x=>Number.isFinite(x.distance)).length+'개. '+(r.shots.length===strokeCount?'개수 일치(실제 타순 증명 아님)':'개수 불일치: 페널티·컨시드·기록 방식 등 원인 미확인')+'</p><div class="tablewrap"><table><thead><tr><th>목록 순서</th><th>이동 거리</th><th>도달 지면</th><th>클럽</th><th>구질</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small">배열 순서를 표시합니다. 실제 타수와 일대일 대응하지 않을 수 있으며, 이동 거리는 캐리·잔여 거리와 다릅니다. 클럽·구질은 타격별 데이터 또는 영상과의 정확한 대응이 확인된 후 표시합니다.</p>';
+ renderHoleMap();
 }
 function chooseShotHole(no,scroll=false){
  if(!Number.isInteger(no)||no<1||no>18)return;
  renderHoleDetail();const v=holeDetailView;if(!v)return;
- if(v.no!==no){holeDetailAbort?.abort();holeDetailAbort=null;v.no=no;v.result=null;v.message='';}
+ if(v.no!==no){holeDetailAbort?.abort();holeDetailAbort=null;v.no=no;v.result=null;v.message='';v.mapShot=0;v.mapTee='black';}
  $('holeShotPanel').open=true;renderShotPanels();
  if(scroll)$('holeShotPanel').scrollIntoView({block:'start'});
 }
@@ -252,7 +291,7 @@ function renderPersonalReport(){
  block('2. 영역별 경기력',shotInfo+'<p class="small">상세는 조회된 표본만 표시합니다. 클럽·목표 거리·퍼트 시작 거리·인과 관계는 확인하지 않습니다.</p>')+
  block('3. 평균 대비 타수 차이','<div class="grid">'+kpi('전체 타수 차이',delta(r.delta,'타'))+kpi('퍼트 차이',delta(r.puttDelta,'타'))+kpi('비퍼트 차이',delta(r.nonPuttDelta,'타'))+'</div><p class="small">전체 차이 = 퍼트 차이 + 비퍼트 차이. 본인 제외 동일 홀 평균 대비 산술 분해(양수 = 더 많은 타수). 비퍼트는 페널티를 포함할 수 있으며 티샷·어프로치 손실을 분리한 값이 아닙니다. 모든 홀에 비교 대상이 2명 이상일 때 합계 표시.</p><h4>평균보다 타수가 많은 홀 TOP 5</h4><div class="tablewrap"><table><thead><tr><th>홀</th><th>내 상대타수</th><th>타 선수 평균</th><th>전체 차이</th><th>퍼트 차이</th><th>비퍼트 차이</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(rows?'':'<p class="small">비교 표본 부족 또는 해당 홀 없음</p>'))+
  block('4. 연습 우선순위 TOP 3',r.priorities.length?'<ol class="report-priorities">'+r.priorities.map(x=>'<li><b>'+esc(x.label)+'</b><small>'+esc(x.reason)+'</small><p>'+esc(x.action)+'</p></li>').join('')+'</ol><p class="small">퍼트 상한 개선 → 큰 스코어 → 비교 취약 지표 순의 규칙 기반 제안입니다. 절감 타수 예측이나 스윙 진단이 아닙니다.</p>':'<p>현재 기준에서 우선 개선 항목을 특정할 수 없습니다. 데이터 부족 또는 확인된 약점 없음.</p>')+
- block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v0.9.4 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
+ block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v0.9.5 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
  $('reportStatus').textContent=(puttingView?.busy||teeView?.busy||approachView?.busy)?'샷 상세 조회 진행 중':(!teeSource?.available(p.player)?'스코어카드 기반 리포트 · 상세 샷 조회 불가':(t&&a&&u?'세 영역 상세 결과 반영 · 수신 및 유효 표본 수 확인':'스코어카드 기반 리포트 · 미조회 상세는 별도 표시'));
 }
 async function loadSelectedReport(){
@@ -394,7 +433,7 @@ async function loadCourseLengths(){
  const rows=await src.course(pars,ctrl.signal);if(src!==mediaSource||ctrl.signal.aborted)return;courseLengths=rows;
  const n=rows.filter(h=>h.black!==null&&h.red!==null).length;lengthMessage='골프존 코스 제원 · 블랙/레드 모두 확인 '+n+'/18홀 · 실제 사용 티와 다를 수 있음';course();
  }catch(e){if(src===mediaSource&&!ctrl.signal.aborted)lengthMessage='코스 길이 조회 실패 · '+e.message;}
- finally{if(src===mediaSource&&!ctrl.signal.aborted){lengthAbort=null;renderCourseLengths();}}
+ finally{if(src===mediaSource&&!ctrl.signal.aborted){lengthAbort=null;renderCourseLengths();renderHoleMap();}}
 }
 
 function updateSelection(){
@@ -408,4 +447,4 @@ function updateSelection(){
 function dashboardData(){for(const id of ['toolbar','selectionBar','viewNav','views'])$(id).hidden=false;$('mode').dataset.kind=ds.kind;$('status').dataset.state='success';$('rankSearch').value='';showRank(ms.map(m=>({name:m.player,rank:m.officialRank??1+ms.filter(x=>x.total<m.total).length,score:m.total})).sort((a,b)=>a.rank-b.rank),ds.kind==='demo'?'가상 데이터 · 공식 순위 아님':ds.kind==='history'?'제공 이력의 최신 라운드 · 표본 순위':'분석 가능 대표 라운드 · 공식 순위가 없으면 표본 순위');updateSelection();switchView(activeView,false);}
 function startLive(){savePreference();resetMedia();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
 function rankReceived(rows,meta){$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명 / ${meta.roundCount??'미확인'}라운드` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
-function initDashboard(){$('holeShotSelect').onchange=()=>chooseShotHole(Number($('holeShotSelect').value));$('holeShotLoad').onclick=loadSelectedHole;$('scorecard').addEventListener('click',e=>{const b=e.target.closest('[data-shot-hole]');if(b)chooseShotHole(Number(b.dataset.shotHole),true);});initSchema();initSnapshots();$('nasmoLoad').onclick=loadNasmoList;$('courseLengthLoad').onclick=()=>{courseLengths=null;course();loadCourseLengths()};$('nasmoVideo').addEventListener('error',()=>{if(!$('nasmoVideo').hidden&&mediaView){mediaView.message='영상 재생 실패 · 원본 영상 접근 또는 형식 확인 필요';$('nasmoStatus').textContent=mediaView.message;}});$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
+function initDashboard(){$('holeMapTee').onchange=()=>{if(holeDetailView){holeDetailView.mapTee=$('holeMapTee').value;renderHoleMap();}};$('holeMapShot').onchange=()=>{if(holeDetailView){holeDetailView.mapShot=Number($('holeMapShot').value);renderHoleMap();}};$('holeMapImageLoad').onclick=loadHoleMapImage;$('holeShotSelect').onchange=()=>chooseShotHole(Number($('holeShotSelect').value));$('holeShotLoad').onclick=loadSelectedHole;$('scorecard').addEventListener('click',e=>{const b=e.target.closest('[data-shot-hole]');if(b)chooseShotHole(Number(b.dataset.shotHole),true);});initSchema();initSnapshots();$('nasmoLoad').onclick=loadNasmoList;$('courseLengthLoad').onclick=()=>{courseLengths=null;course();loadCourseLengths()};$('nasmoVideo').addEventListener('error',()=>{if(!$('nasmoVideo').hidden&&mediaView){mediaView.message='영상 재생 실패 · 원본 영상 접근 또는 형식 확인 필요';$('nasmoStatus').textContent=mediaView.message;}});$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
