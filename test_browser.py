@@ -95,8 +95,8 @@ with sync_playwright() as p:
  assert page.locator('#playerCard .card-abilities>div').count()==6
  assert page.locator('#playerCard .card-medals>div').count()==3
  assert page.locator('#personalQuickName').text_content().strip()=='버디'
- assert page.locator('#personalQuick .kpi').count()==5
- assert '대회 참여' in page.locator('#personalQuick').inner_text()
+ assert page.locator('#personalQuick .kpi').count()==4
+ assert '대회 참여' not in page.locator('#personalQuick').inner_text()
  assert page.locator('#collectPanel').get_attribute('open') is None
  page.locator('#collectPanel > summary').click()
  assert page.locator('#cardTheme').is_visible()
@@ -173,15 +173,15 @@ with sync_playwright() as p:
  tracking.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
  tracking.route('https://lobby.golfzon.com/**/details/hole-info',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}))
  tracking.route('https://ted-snapshot-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
- revision={'n':0,'partial':False,'participation':0}
+ revision={'n':0,'partial':False,'participation':0,'missingCount':False}
  def snapshot_response(route):
   url=route.request.url
   if '/summary' in url:
    data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7+revision['participation']}
   elif '/rank/multiple-record/' in url:
-   data=[{'userNo':1,'userNickname':'테스트1','roundCount':3+revision['participation']},{'userNo':2,'userNickname':'테스트2','roundCount':2},{'userNo':3,'userNickname':'테스트3','roundCount':2}]
+   route.fulfill(status=500,headers={'Access-Control-Allow-Origin':'*'});return
   elif '/rank/' in url:
-   data=[{'userNo':i,'pgCode':100+i,'rank':(1 if i==2 and revision['n'] else 2 if i==1 and revision['n'] else i),'score':(-1 if i==2 and revision['n'] else 0),'userNickname':'테스트'+str(i)} for i in range(1,4)]
+   data=[{'userNo':i,'pgCode':100+i,'rank':(1 if i==2 and revision['n'] else 2 if i==1 and revision['n'] else i),'score':(-1 if i==2 and revision['n'] else 0),'roundCount':None if revision['missingCount'] and i==2 else (3+revision['participation'] if i==1 else 2),'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else:
    if revision['partial'] and '/103/3' in url:
     route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
@@ -217,7 +217,13 @@ with sync_playwright() as p:
  assert tracking.locator('#playerSnapshotChart svg').count()==1
  revision['partial']=True
  tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
+ revision['missingCount']=True
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
+ assert '대회 참여' not in tracking.locator('#personalQuick').inner_text()
  tracking.locator('[data-view=overview]').click()
+ assert tracking.locator('#rankRows [data-rank-key=roundCount]').count()==0
+ assert '검증 보류' in tracking.locator('#participationNote').inner_text()
+ assert tracking.locator('#participationTop').inner_text()==''
  tracking.on('dialog',lambda dialog:dialog.accept())
  tracking.locator('#snapshotClear').click()
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
