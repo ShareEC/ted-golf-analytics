@@ -122,7 +122,7 @@ function renderHoleMap(){
 
 let holeVideoAbort=null,holeVideoView=null;
 function resetHoleVideos(){
- holeVideoAbort?.abort();holeVideoAbort=null;holeVideoView=null;
+ $('holeNasmoPanel').hidden=true;holeVideoAbort?.abort();holeVideoAbort=null;holeVideoView=null;
  const video=$('holeNasmoVideo');video.pause();video.removeAttribute('src');video.removeAttribute('poster');video.load();video.hidden=true;
  $('holeNasmoRows').innerHTML='';$('holeNasmoStatus').textContent='';$('holeNasmoInfo').textContent='';
 }
@@ -145,24 +145,24 @@ function renderHoleVideos(){
 async function loadHoleVideos(){
  const v=holeVideoView,p=ms?.[+$('player').value],source=mediaSource;
  if(!v||!p||$('holeNasmoLoad').disabled||!source?.available(p.player))return;
- const ctrl=new AbortController();holeVideoAbort=ctrl;v.message='홀별 영상 정보 조회 중…';renderHoleVideos();renderMedia();
+ const ctrl=new AbortController();holeVideoAbort=ctrl;v.message='홀별 영상 정보 조회 중…';renderShotPanels();renderMedia();
  const current=()=>holeVideoView===v&&mediaSource===source&&!ctrl.signal.aborted;
  try{const d=await source.holeClips(p.player,v.no,ctrl.signal);if(current()){v.data=d;v.message=d.listed?'동일 홀 영상 · 타격 대응은 미확정':'이 홀에 등록된 나스모 영상 없음';}}
  catch(e){if(current())v.message='홀별 영상 조회 실패';}
- finally{if(current()){holeVideoAbort=null;renderHoleVideos();renderMedia();}}
+ finally{if(current()){holeVideoAbort=null;renderShotPanels();renderMedia();}}
 }
 async function playHoleVideo(row){
  const v=holeVideoView,p=ms?.[+$('player').value],source=mediaSource;
  if(!v||!p||!row?.playable||$('holeNasmoLoad').disabled)return;
  stopNasmo();const video=$('holeNasmoVideo');video.pause();video.removeAttribute('src');video.removeAttribute('poster');video.load();video.hidden=true;
- const ctrl=new AbortController();holeVideoAbort=ctrl;v.message='영상 준비 중…';renderHoleVideos();renderMedia();
+ const ctrl=new AbortController();holeVideoAbort=ctrl;v.message='영상 준비 중…';renderShotPanels();renderMedia();
  const current=()=>holeVideoView===v&&mediaSource===source&&!ctrl.signal.aborted;
  try{const d=await source.clip(p.player,row.seq,ctrl.signal);if(current()){
   if(d.image)video.poster=d.image;video.src=d.movie;video.hidden=false;
   $('holeNasmoInfo').textContent=d.no+'H · '+(clubNames[d.club]||'클럽 미확인')+(Number.isFinite(d.carry)?' · 캐리 '+fmt(d.carry,1)+'m':'');
   v.message='영상 준비 완료 · 재생 버튼을 눌러 확인하세요.';
  }}catch(e){if(current())v.message='영상 정보 조회 실패';}
- finally{if(current()){holeVideoAbort=null;renderHoleVideos();renderMedia();}}
+ finally{if(current()){holeVideoAbort=null;renderShotPanels();renderMedia();}}
 }
 
 let holeDetailView=null,holeDetailAbort=null;
@@ -182,7 +182,7 @@ function renderHoleDetail(){
  const unsupported=[7,15].includes(h.no),available=ds?.kind==='best'&&source?.available(p.player)&&!unsupported;
  $('holeShotSelect').value=String(h.no);
  $('holeShotSummary').innerHTML='<div class="grid">'+kpi('선택 홀',h.no+'H','Par '+h.par)+kpi('상대타수',sign(h.score),'총 '+(h.par+h.score)+'타')+kpi('퍼트',h.putts+'타')+kpi('비퍼트 산술값',(h.par+h.score-h.putts)+'타','페널티 포함 가능')+'</div>';
- $('holeShotLoad').disabled=!available||!!holeDetailAbort||!!(teeView?.busy||approachView?.busy||puttingView?.busy)||!!sampleAbort;
+ $('holeShotLoad').disabled=!available||!!holeDetailAbort||!!(teeView?.busy||approachView?.busy||puttingView?.busy)||!!sampleAbort||!!holeVideoAbort;
  $('holeShotLoad').textContent=holeDetailAbort?'조회 중…':v.result?'샷 목록 다시 확인':'선택 홀 샷 조회';
  $('holeShotStatus').textContent=v.message||(unsupported?'특수 측정 7·15홀: 스코어카드만 표시합니다.':!available?'이 기록의 실제 샷 조회 정보가 없습니다.':'선택 홀의 샷 목록을 조회할 수 있습니다.');
  for(const b of $('scorecard').querySelectorAll('[data-shot-hole]'))b.setAttribute('aria-pressed',String(Number(b.dataset.shotHole)===h.no&&$('holeShotPanel').open));
@@ -203,8 +203,8 @@ function chooseShotHole(no,scroll=false){
 }
 async function loadSelectedHole(){
  const p=ms?.[+$('player').value],source=teeSource,v=holeDetailView;
- if(!p||!v||!source?.available(p.player)||ds?.kind!=='best'||holeDetailAbort||teeView?.busy||approachView?.busy||puttingView?.busy||sampleAbort||[7,15].includes(v.no))return;
- const no=v.no,ctrl=new AbortController();holeDetailAbort=ctrl;v.message='선택 홀 조회 중…';v.result=null;renderShotPanels();
+ if(!p||!v||!source?.available(p.player)||ds?.kind!=='best'||holeDetailAbort||teeView?.busy||approachView?.busy||puttingView?.busy||sampleAbort||holeVideoAbort||[7,15].includes(v.no))return;
+ resetHoleVideos();const no=v.no,ctrl=new AbortController();holeDetailAbort=ctrl;v.message='선택 홀 조회 중…';v.result=null;renderShotPanels();
  const current=()=>holeDetailView===v&&teeSource===source&&v.no===no&&!ctrl.signal.aborted;
  try{
   const r=await source.loadHole(p.player,no,ctrl.signal);
@@ -233,7 +233,7 @@ function renderTee(){
 }
 async function loadSelectedTee(){
  const p=ms?.[+$('player').value],source=teeSource;
- if(!p||!source?.available(p.player)||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort)return;
+ if(!p||!source?.available(p.player)||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort||holeVideoAbort)return;
  const view=teeView,ctrl=new AbortController();teeAbort=ctrl;view.busy=true;view.message='티샷 상세 조회 중…';renderShotPanels();
  const current=()=>teeView===view&&teeSource===source&&!ctrl.signal.aborted;
  try{
@@ -261,7 +261,7 @@ function renderApproach(){
 }
 async function loadSelectedApproach(){
  const p=ms?.[+$('player').value],source=teeSource;
- if(!p||!source?.available(p.player)||approachView?.busy||teeView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort)return;
+ if(!p||!source?.available(p.player)||approachView?.busy||teeView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort||holeVideoAbort)return;
  const view=approachView,ctrl=new AbortController();approachAbort=ctrl;view.busy=true;view.message='어프로치 상세 조회 중…';renderShotPanels();
  const current=()=>approachView===view&&teeSource===source&&!ctrl.signal.aborted;
  try{const data=await source.loadApproach(p.player,(n,t)=>{if(current())$('approachStatus').textContent='샷 목록 확인 '+n+'/'+t+'홀';},ctrl.signal);
@@ -273,7 +273,7 @@ async function loadSelectedApproach(){
 
 function renderShotPanels(){
  renderTee();renderApproach();renderPutting();renderHoleDetail();renderSampleAnalysis();
- const p=ms?.[+$('player').value],locked=!!(teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort);
+ const p=ms?.[+$('player').value],locked=!!(teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort||holeVideoAbort);
  const enabled=ds?.kind==='best'&&p&&teeSource?.available(p.player)&&!locked;
  for(const id of ['teeLoad','approachLoad','puttingLoad','reportLoad'])$(id).disabled=!enabled;
  renderPersonalReport();
@@ -293,7 +293,7 @@ function renderPutting(){
 }
 async function loadSelectedPutting(){
  const p=ms?.[+$('player').value],source=teeSource;
- if(!p||!source?.available(p.player)||puttingView?.busy||teeView?.busy||approachView?.busy||holeDetailAbort||sampleAbort)return;
+ if(!p||!source?.available(p.player)||puttingView?.busy||teeView?.busy||approachView?.busy||holeDetailAbort||sampleAbort||holeVideoAbort)return;
  const v=puttingView,ctrl=new AbortController();puttingAbort=ctrl;v.busy=true;v.message='퍼트 상세 조회 중…';renderShotPanels();
  const current=()=>puttingView===v&&teeSource===source&&!ctrl.signal.aborted;
  try{const data=await source.loadPutting(p.player,(n,t)=>{if(current())$('puttingStatus').textContent='샷 목록 확인 '+n+'/'+t+'홀';},ctrl.signal);
@@ -330,7 +330,7 @@ function renderPersonalReport(){
 }
 async function loadSelectedReport(){
  const p=ms?.[+$('player').value],source=teeSource;
- if(!p||!source?.available(p.player)||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort)return;
+ if(!p||!source?.available(p.player)||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort||holeVideoAbort)return;
  const v=puttingView,t=teeView,a=approachView,ctrl=new AbortController();puttingAbort=ctrl;v.busy=true;renderShotPanels();
  const current=()=>puttingView===v&&teeView===t&&approachView===a&&teeSource===source&&!ctrl.signal.aborted;
  try{
@@ -368,7 +368,7 @@ function renderSampleAnalysis(){
   resetSampleAnalysis();sampleView=p?{name:p.player,media:mediaSource,shots:teeSource,club:null,landing:null,clubMessage:'',landingMessage:''}:null;
  }
  const v=sampleView;if(!v)return;
- const live=ds?.kind==='best',busy=!!(sampleAbort||mediaAbort||schemaAbort||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort);
+ const live=ds?.kind==='best',busy=!!(sampleAbort||mediaAbort||schemaAbort||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||holeVideoAbort);
  $('clubSampleLoad').disabled=!live||!mediaSource?.available(p.player)||busy;
  $('landingSampleLoad').disabled=!live||!teeSource?.available(p.player)||busy;
  $('clubSampleStatus').textContent=v.clubMessage||(!live||!mediaSource?.available(p.player)?'나스모 조회 정보 없음':'대표 라운드의 나스모 영상 표본만 분석합니다.');
@@ -380,7 +380,7 @@ function renderSampleAnalysis(){
 }
 async function loadSampleAnalysis(mode){
  const p=ms?.[+$('player').value],v=sampleView,source=mode==='club'?mediaSource:teeSource;
- if(!p||!v||ds?.kind!=='best'||!source?.available(p.player)||sampleAbort||mediaAbort||schemaAbort||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort)return;
+ if(!p||!v||ds?.kind!=='best'||!source?.available(p.player)||sampleAbort||mediaAbort||schemaAbort||teeView?.busy||approachView?.busy||puttingView?.busy||holeDetailAbort||sampleAbort||holeVideoAbort)return;
  const ctrl=new AbortController();sampleAbort=ctrl;
  const key=mode==='club'?'clubMessage':'landingMessage',status=mode==='club'?'clubSampleStatus':'landingSampleStatus';
  v[key]='조회 중…';renderShotPanels();renderMedia();
@@ -413,13 +413,13 @@ function renderSchema(){
   resetSchema();schemaOwner={name:p?.player,source,media};
  }
  const valid=ds?.kind==='best'&&p&&(source?.available(p.player)||media?.available(p.player));
- $('schemaLoad').disabled=!valid||!!schemaAbort||!!sampleAbort;
+ $('schemaLoad').disabled=!valid||!!schemaAbort||!!sampleAbort||!!holeVideoAbort;
  $('schemaHole').disabled=!!schemaAbort;
  if(!valid)$('schemaStatus').textContent='실제 대표 라운드의 샷 또는 나스모 조회 정보가 없습니다.';
 }
 async function inspectSelectedSchema(){
  const p=ms?.[+$('player').value],source=teeSource,media=mediaSource,no=Number($('schemaHole').value);
- if($('schemaPanel').hidden||ds?.kind!=='best'||!p||schemaAbort||sampleAbort||![1,2,3,4,5,6,8,9,10,11,12,13,14,16,17,18].includes(no))return;
+ if($('schemaPanel').hidden||ds?.kind!=='best'||!p||schemaAbort||sampleAbort||holeVideoAbort||![1,2,3,4,5,6,8,9,10,11,12,13,14,16,17,18].includes(no))return;
  if(!source?.available(p.player)&&!media?.available(p.player))return;
  const owner=schemaOwner,ctrl=new AbortController();schemaAbort=ctrl;
  $('schemaOutput').value='';$('schemaCopy').disabled=true;
@@ -480,7 +480,7 @@ async function loadNasmoList(){
 }
 async function loadNasmoClip(item){
  const p=ms?.[+$('player').value],source=mediaSource,v=mediaView;if(!item||!p||!source?.available(p.player)||!v||v.busy||sampleAbort||holeVideoAbort)return;
- stopNasmo();const ctrl=new AbortController();mediaAbort=ctrl;v.busy=true;v.seq=item.seq;v.message='영상 정보 조회 중…';renderMedia();
+ $('holeNasmoVideo').pause();stopNasmo();const ctrl=new AbortController();mediaAbort=ctrl;v.busy=true;v.seq=item.seq;v.message='영상 정보 조회 중…';renderMedia();
  const current=()=>mediaView===v&&mediaSource===source&&!ctrl.signal.aborted;
  try{const d=await source.clip(p.player,item.seq,ctrl.signal);if(current()){
  const video=$('nasmoVideo');if(d.image)video.poster=d.image;video.src=d.movie;video.hidden=false;
