@@ -213,5 +213,31 @@ function personalReport(p,players,details={}){
  const t=details.tee||null,a=details.approach||null,u=details.putting||null;
  return {rating,comp,strengths,weaknesses,rows,losses,big,peerCount:peers.length,delta:sum('delta'),puttDelta:sum('puttDelta'),nonPuttDelta:sum('nonPuttDelta'),priorities:candidates.slice(0,3),rank,puttRank,goal,putt,details:{tee:t,approach:a,putting:u}};
 }
-root.Extras={personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+/* Numeric course calibration reference: original shot.html, blob
+ * 4678b7eaa89ee9007bf819c55185b4796e105662. Image frame 351 x 541.
+ * Reimplemented relative-vector projection; reference tee is explicitly selected,
+ * never inferred from participant identity. Calibration accuracy is unverified. */
+const shotCalibration=[{"matrix":[0.118678,-1.197816],"tee":[[175.9,463.2],[196.2,438.5],[221.2,375.7]],"adjust":[3.4,0.3,-0.75]},{"matrix":[0.852727,-0.11146],"tee":[[172.5,470.3],[186.6,447.8],[197.3,394.1]],"adjust":[-0.8,0.8,0.7,1.041]},{"matrix":[1.278924,-1.241206],"tee":[[173.5,462.5],[153.6,386.4],[175.6,285.4]],"adjust":[-0.1,-4.9,0.25]},{"matrix":[-1.139962,0.131296],"tee":[[171.9,469.7],[181.2,427.4],[263.3,362.5]],"adjust":[0.6,-6.2,-0.25,1.025]},{"matrix":[-0.8721,0.496004],"tee":[[172.5,467.5],[180.2,436.2],[192.3,339.7]],"adjust":[-0.8,-6.5,0.5]},{"matrix":[0.803205,-0.005841],"tee":[[172.5,472.4],[190.1,442],[202.5,407.1]],"adjust":[-1.7,2.9,0.1,1.057]},{"matrix":[1.258678,2.230127],"tee":[[173.3,476],[187.3,427.1],[209.1,327.8]],"adjust":[-0.6,2.6,4.5]},{"matrix":[-0.845314,-0.598353],"tee":[[173.4,474.8],[168.3,436.5],[168.6,408.9]],"adjust":[0.8,-4.5,-0.25,1.03]},{"matrix":[-0.945012,0.434801],"tee":[[173.2,471.5],[162,429.5],[151.6,359]],"adjust":[-1.5,-5.5,-0.25,1.036]},{"matrix":[-0.064099,-1.260145],"tee":[[174,467.4],[182.2,437.2],[172,380.6]],"adjust":[-3.2,-1.4,-0.25,1.005]},{"matrix":[0.949599,-0.116137],"tee":[[173.2,472.5],[172.5,445],[172.3,381.9]],"adjust":[-1.5,-3.9,0.75]},{"matrix":[-0.965347,0.194622],"tee":[[173.3,469.1],[164.7,447.7],[153.5,388.6]],"adjust":[1.8,-2.2,-0.4,1.026]},{"matrix":[-0.272703,-2.243336],"tee":[[174,463.1],[181.7,372.5],[192.5,315.4]],"adjust":[1.1,-5.5,0]},{"matrix":[1.189047,0.349253],"tee":[[172.5,471.6],[187.3,447.8],[202.4,405.9]],"adjust":[0,2,-1,1.055]},{"matrix":[0.73508,0.040597],"tee":[[172.5,472.4],[196.5,426.6],[202.1,407.6]],"adjust":[0.9,-0.2,8.5]},{"matrix":[1.898092,-0.113258],"tee":[[173.3,475.7],[187.3,427.1],[190.3,354.1]],"adjust":[-4.1,4.7,0,1.05]},{"matrix":[-0.407184,0.989036],"tee":[[173,471.2],[173.1,437],[198.6,374.5]],"adjust":[-2.2,-4.3,1,1.015]},{"matrix":[-0.604603,0.141647],"tee":[[172.7,466],[170.2,446.9],[180.8,425.9]],"adjust":[3.2,-5.9,-0.25]}];
+function shotMapGeometry(no,shots,reference='black'){
+ const c=shotCalibration[no-1],index=['black','white','red'].indexOf(reference);
+ if(!Number.isInteger(no)||!c||[7,15].includes(no)||index<0||!Array.isArray(shots)||!shots.length)return null;
+ const point=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e7);
+ const origin=shots[0]?.teePosition;
+ if(!point(origin))return null;
+ const [a,b]=c.matrix,[ox,oy,deg,scale=1]=c.adjust;
+ const anchor=c.tee[index].map((v,i)=>v+(index===0?[ox,oy][i]:0));
+ const angle=deg*Math.PI/180,cs=Math.cos(angle)*scale,sn=Math.sin(angle)*scale;
+ const pts=[{index:0,x:anchor[0],y:anchor[1],ground:'티',distance:null}];
+ for(let i=0;i<shots.length;i++){
+  const s=shots[i];if(!point(s.position)){pts.push(null);continue;}
+  const dx=s.position[0]-origin[0],dy=s.position[1]-origin[1];
+  const u=a*dx+b*dy,v=b*dx-a*dy;
+  const x=anchor[0]+cs*u-sn*v,y=anchor[1]+sn*u+cs*v;
+  pts.push(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=351&&y>=0&&y<=541?{index:i+1,x,y,ground:s.ground,distance:s.distance}:null);
+ }
+ const segments=[];for(let i=1;i<pts.length;i++)if(pts[i-1]&&pts[i])segments.push({from:pts[i-1],to:pts[i]});
+ return {points:pts.filter(Boolean),segments,expected:shots.length,valid:pts.filter(Boolean).length-1};
+}
+root.Extras={shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
