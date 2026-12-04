@@ -1,0 +1,81 @@
+name: Participation coverage diagnostic
+on:
+  push:
+    branches: ['diagnostics/participation-coverage']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Read public tournament response shapes (no identifiers or values logged)
+        shell: bash
+        run: |
+          node <<'NODE'
+          const B='https://fairway.golfzon.com/v1/tournament/';
+          const event='1340303';
+          const emit=x=>console.log('PROBE '+JSON.stringify(x));
+          const count=v=>typeof v==='number'||typeof v==='string'&&/^\d+$/.test(v)?(Number.isSafeInteger(Number(v))&&Number(v)>0?Number(v):null):null;
+          const keys=rows=>[...new Set(rows.flatMap(r=>r&&typeof r==='object'?Object.keys(r).filter(k=>/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k)):[]))].sort();
+          async function get(label,path){
+            try {
+              const r=await fetch(B+path,{signal:AbortSignal.timeout(10000),redirect:'error',credentials:'omit',headers:{Accept:'application/json'}});
+              if(!r.ok){emit({label,http:r.status});return null;}
+              const obj=await r.json();
+              if(!obj||typeof obj!=='object'){emit({label,shape:typeof obj});return null;}
+              const d=obj.data;
+              emit({label,http:r.status,shape:Array.isArray(d)?'array':typeof d,rows:Array.isArray(d)?d.length:undefined,fields:keys(Array.isArray(d)?d.slice(0,500):[d])});
+              return d;
+            }catch(e){emit({label,error:e?.name||'Error',code:e?.cause?.code||undefined});return null;}
+          }
+          (async()=>{
+            const s=await get('summary','info/'+event+'/summary');
+            const ts=s?.ccInfo?.[0]?.tsCode;
+            if(ts==null){emit({result:'summary unavailable'});return;}
+            const summary={joinCount:count(s.joinCount),roundCount:count(s.roundCount),courses:Array.isArray(s.ccInfo)?s.ccInfo.length:null};
+            emit({summary});
+            const all=[];let exhausted=false;
+            for(let page=1;page<=10;page++){
+              const q=new URLSearchParams({page:String(page),rows:'100',orderType:'1',grade:'',gender:'',tsCode:String(ts)});
+              const rows=await get('stroke page '+page,'rank/stroke/course/'+encodeURIComponent(ts)+'?'+q);
+              if(!Array.isArray(rows))break;
+              all.push(...rows);
+              if(rows.length<100){exhausted=true;break;}
+            }
+            const ids=new Map(),names=new Map();
+            for(let i=0;i<all.length;i++){
+              const r=all[i],id=r?.userNo;
+              if(id!=null){const k=String(id);if(ids.has(k))ids.set(k,-1);else ids.set(k,i);}
+              const name=typeof r?.userNickname==='string'?r.userNickname.trim():'';
+              if(name){if(names.has(name))names.set(name,-1);else names.set(name,i);}
+            }
+            const match=r=>r?.userNo!=null?ids.get(String(r.userNo)):typeof r?.userNickname==='string'?names.get(r.userNickname.trim()):undefined;
+            const direct=keys(all).filter(k=>/(round|play|game|join|partici|match|record).*(count|cnt|num|times)|^(round|play|game|join)Count$/i.test(k)&&!/user|id|rank/i.test(k));
+            emit({stroke:{rows:all.length,uniqueUsers:[...ids.values()].filter(i=>i>=0).length,exhausted,candidates:direct.map(k=>{const a=all.map(r=>count(r[k]));return {field:k,valid:a.filter(x=>x!==null).length,sum:a.reduce((n,x)=>n+(x??0),0)}})}});
+            const sets=[];
+            for(let i=1;i<=4;i++){
+              const q=new URLSearchParams({recordType:String(i),tsCode:String(ts)});
+              sets.push(await get('accumulation '+i,'rank/multiple-record/'+encodeURIComponent(ts)+'/course/accumulation?'+q));
+            }
+            const vals=all.map(()=>new Set()),bad=new Set();
+            for(let k=0;k<sets.length;k++){
+              const rows=sets[k];if(!Array.isArray(rows))continue;
+              let matched=0,withCount=0,unmatched=0,invalid=0;
+              for(const r of rows){
+                const i=match(r);if(i===undefined||i<0){unmatched++;continue;}matched++;
+                const n=count(r.roundCount);
+                if(n===null){if(r.roundCount!=null){invalid++;bad.add(i);}continue;}
+                withCount++;vals[i].add(n);
+              }
+              emit({accumulation:k+1,rows:rows.length,matched,withCount,unmatched,invalid});
+            }
+            const observed=vals.map((v,i)=>v.size===1&&!bad.has(i)?[...v][0]:null);
+            emit({combined:{valid:observed.filter(x=>x!==null).length,missing:vals.filter(v=>!v.size).length,conflicts:vals.filter((v,i)=>v.size>1||bad.has(i)).length,sum:observed.reduce((n,x)=>n+(x??0),0)}});
+            const first=all.find(r=>r?.userNo!=null&&r?.pgCode!=null);
+            if(first){const sc=await get('one best scorecard','scorecard/'+encodeURIComponent(first.pgCode)+'/'+encodeURIComponent(first.userNo));if(sc?.scorecardInfo)emit({scorecardInfoFields:keys([sc.scorecardInfo])});}
+            const fresh=await get('summary after','info/'+event+'/summary');
+            emit({stableSummary:!!fresh&&fresh.roundCount===s.roundCount&&fresh.joinCount===s.joinCount});
+          })().catch(e=>emit({error:e?.name||'Error'}));
+          NODE
