@@ -6,7 +6,7 @@ let lastPreference=null;
 function readPreference(){try{return JSON.parse(sessionStorage.getItem(prefKey)||'null')||lastPreference}catch(e){return lastPreference}}
 function savePreference(){if(!ds||ds.kind!=='best'||!ms?.length)return;lastPreference={view:activeView,player:ms[+$('player').value]?.player||null,rival:ms[+$('rival').value]?.player||null};try{sessionStorage.setItem(prefKey,JSON.stringify(lastPreference))}catch(e){/* blocked storage: in-memory only */}}
 function restorePreference(){activeView='overview';if(ds.kind!=='best')return;const saved=readPreference();if(!saved)return;for(const id of ['player','rival']){const i=ms.findIndex(m=>m.player===saved[id]);if(i>=0)$(id).value=String(i)}if(viewKeys.includes(saved.view))activeView=saved.view;}
-function switchView(key,scroll=true){if(!viewKeys.includes(key))return;if(key!=='personal'&&activeView==='personal'){resetSampleAnalysis();resetHoleDetail();renderShotPanels();resetSchema();stopNasmo();if(mediaView){mediaView.seq=null;mediaView.message='';}renderMedia();}activeView=key;$('rankPanel').hidden=key!=='overview'||!ranked.length;for(const page of document.querySelectorAll('[data-page]'))page.hidden=page.dataset.page!==key;for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===key));savePreference();if(scroll)window.scrollTo({top:0,left:0,behavior:'instant'});if(key==='course')loadCourseLengths();}
+function switchView(key,scroll=true){if(!viewKeys.includes(key))return;if(key!=='personal'&&activeView==='personal'){for(const ctrl of [teeAbort,approachAbort,puttingAbort])ctrl?.abort();teeAbort=null;approachAbort=null;puttingAbort=null;for(const v of [teeView,approachView,puttingView])if(v?.busy){v.busy=false;v.message='탭 변경으로 조회 취소';}resetSampleAnalysis();resetHoleDetail();resetSchema();stopNasmo();renderShotPanels();if(mediaView){mediaView.seq=null;mediaView.message='';}renderMedia();}activeView=key;$('rankPanel').hidden=key!=='overview'||!ranked.length;for(const page of document.querySelectorAll('[data-page]'))page.hidden=page.dataset.page!==key;for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===key));savePreference();if(scroll)window.scrollTo({top:0,left:0,behavior:'instant'});if(key==='course')loadCourseLengths();}
 function showRank(rows,origin,partial=false){ranked=rows;rankOrigin=origin;rankPartial=partial;$('rankPanel').hidden=!rows.length||(!$('views').hidden&&activeView!=='overview');renderRank();}
 const rankColumns=[['rank','순위','asc'],['name','참가자','asc'],['score','상대타수','asc'],['avgDistance','평균 비거리','desc'],['fir','FIR','desc'],['gir','GIR','desc'],['putts','퍼트','asc']];
 function rankColumn(key){return rankColumns.find(c=>c[0]===key)||rankColumns[0];}
@@ -108,6 +108,9 @@ function renderHoleMap(){
  const meta=courseLengths?.find(h=>h.no===v.no),url=meta?.mapImage;
  const safe=typeof url==='string'&&/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(url);
  const showMap=!!safe;
+ const stamp=JSON.stringify([v.no,ref,url||null,!!lengthAbort,g]);
+ if(root.dataset.renderKey===stamp&&root.firstElementChild)return;
+ root.dataset.renderKey=stamp;
  const num=x=>x.toFixed(2),color=p=>['ob','penalty','drop'].includes(Extras.teeGround(p.ground))?'#b6473a':Extras.teeGround(p.ground)==='bunker'?'#ba8937':'#176b4a';
  const lines=g.segments.map(({from,to})=>'<line x1="'+num(from.x)+'" y1="'+num(from.y)+'" x2="'+num(to.x)+'" y2="'+num(to.y)+'" class="map-segment"/>').join('');
  const points=g.points.map(p=>'<g class="map-point"><circle cx="'+num(p.x)+'" cy="'+num(p.y)+'" r="7" fill="'+(p.index?color(p):'#314a3b')+'" stroke="#fff" stroke-width="1.8"/><text x="'+num(p.x)+'" y="'+num(p.y+3)+'" text-anchor="middle">'+(p.index||'T')+'</text><title>'+esc((p.index?'목록 '+p.index+'번':'기준 티')+' · '+(p.ground||'미확인')+(Number.isFinite(p.distance)?' · '+fmt(p.distance,1)+'m':''))+'</title></g>').join('');
@@ -325,7 +328,7 @@ function renderPersonalReport(){
  block('2. 영역별 경기력',shotInfo+'<p class="small">상세는 조회된 표본만 표시합니다. 클럽·목표 거리·퍼트 시작 거리·인과 관계는 확인하지 않습니다.</p>')+
  block('3. 평균 대비 타수 차이','<div class="grid">'+kpi('전체 타수 차이',delta(r.delta,'타'))+kpi('퍼트 차이',delta(r.puttDelta,'타'))+kpi('비퍼트 차이',delta(r.nonPuttDelta,'타'))+'</div><p class="small">전체 차이 = 퍼트 차이 + 비퍼트 차이. 본인 제외 동일 홀 평균 대비 산술 분해(양수 = 더 많은 타수). 비퍼트는 페널티를 포함할 수 있으며 티샷·어프로치 손실을 분리한 값이 아닙니다. 모든 홀에 비교 대상이 2명 이상일 때 합계 표시.</p><h4>평균보다 타수가 많은 홀 TOP 5</h4><div class="tablewrap"><table><thead><tr><th>홀</th><th>내 상대타수</th><th>타 선수 평균</th><th>전체 차이</th><th>퍼트 차이</th><th>비퍼트 차이</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(rows?'':'<p class="small">비교 표본 부족 또는 해당 홀 없음</p>'))+
  block('4. 연습 우선순위 TOP 3',r.priorities.length?'<ol class="report-priorities">'+r.priorities.map(x=>'<li><b>'+esc(x.label)+'</b><small>'+esc(x.reason)+'</small><p>'+esc(x.action)+'</p></li>').join('')+'</ol><p class="small">퍼트 상한 개선 → 큰 스코어 → 비교 취약 지표 순의 규칙 기반 제안입니다. 절감 타수 예측이나 스윙 진단이 아닙니다.</p>':'<p>현재 기준에서 우선 개선 항목을 특정할 수 없습니다. 데이터 부족 또는 확인된 약점 없음.</p>')+
- block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v0.9.7 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
+ block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v1.0.0-rc.2 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
  $('reportStatus').textContent=(puttingView?.busy||teeView?.busy||approachView?.busy)?'샷 상세 조회 진행 중':(!teeSource?.available(p.player)?'스코어카드 기반 리포트 · 상세 샷 조회 불가':(t&&a&&u?'세 영역 상세 결과 반영 · 수신 및 유효 표본 수 확인':'스코어카드 기반 리포트 · 미조회 상세는 별도 표시'));
 }
 async function loadSelectedReport(){
@@ -344,7 +347,7 @@ async function loadSelectedReport(){
  finally{if(current()){v.busy=false;puttingAbort=null;renderShotPanels();if(v.message.startsWith('통합 샷 조회 실패'))$('reportStatus').textContent=v.message;}}
 }
 function printPersonalReport(){
- const p=ms?.[+$('player').value];if(!p)return;
+ const p=ms?.[+$('player').value];if(!p||!ds)return;
  if(ds.kind!=='demo'&&!confirm('선수 기록이 포함된 리포트를 인쇄 또는 PDF 저장할 권한을 확인했습니까?'))return;
  renderPersonalReport();
  const root=$('printReport');root.innerHTML=$('reportBody').innerHTML;document.body.classList.add('report-print');
