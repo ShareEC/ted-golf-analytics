@@ -95,7 +95,8 @@ with sync_playwright() as p:
  assert page.locator('#playerCard .card-abilities>div').count()==6
  assert page.locator('#playerCard .card-medals>div').count()==3
  assert page.locator('#personalQuickName').text_content().strip()=='버디'
- assert page.locator('#personalQuick .kpi').count()==4
+ assert page.locator('#personalQuick .kpi').count()==5
+ assert '대회 참여' in page.locator('#personalQuick').inner_text()
  assert page.locator('#collectPanel').get_attribute('open') is None
  page.locator('#collectPanel > summary').click()
  assert page.locator('#cardTheme').is_visible()
