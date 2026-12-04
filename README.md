@@ -150,3 +150,9 @@ git push -u origin main
 ## v0.9.1 — 레이더 차트 결측값 표시 수정
 - 유효한 인접 축 사이만 연결합니다. 모든 지표가 유효할 때만 기존 폐곡선 및 내부 채움을 유지합니다. 미확인 축은 N/A와 점선으로 표시하며 실제 0점과 구분합니다. 스크램블링 근사 계산 조건은 변경하지 않습니다.
 - `node test_radar.js`로 6축의 결측 조합 64개를 검증합니다.
+
+## v0.9.2 — 참가자 프로필·나스모·코스 길이
+- 원본 대회 사이트 index.html (blob 9673046e5f01f6ee2c42fe4d9ba5bad26311f807)에서 프로필 CDN `https://i.gzcdn.net/nickimage/{userNo%100}/{userNo}_N.jpg`, 나스모 목록 `/v1/dotcom/nasmo/tournament/{pgCode}/{userNo}`, 상세 `/v1/dotcom/nasmo/{nasmoSeq}`, imagePath/moviePath/clubType/carry 사용을 확인했습니다. 실제 API 응답과 영상 재생은 아직 검증되지 않았습니다.
+- 참가자 이미지가 없거나 접근할 수 없으면 닉네임 첫 글자 아이콘을 사용합니다. 나스모는 내 기록에서 선택한 대표 라운드의 목록을 명시적으로 조회하고 선택 영상만 재생 준비합니다. 외부 URL은 확인된 CDN 경로로 제한하고 식별정보/영상 원본은 영구 저장하지 않습니다. 탭/선수 변경 시 영상과 진행 요청을 정리합니다. 공개 자료라도 재생/재사용 권한은 운영자가 확인해야 합니다.
+- 원본 shot.html (blob 4678b7eaa89ee9007bf819c55185b4796e105662)에서 코스 ID 100000823, holeInfoList, basicPar, backTee(블랙 m), ladyTee(레드 m), PINE 1~9H/LAKE 10~18H 표시를 확인했습니다. 해당 대회의 18홀 Par 배열을 확인한 뒤 코스 분석에서 길이와 9홀/18홀 합계를 표시합니다. 화이트 티 길이/실제 대회 티 위치/게임 보정 거리 미확인. 누락값을 추정하거나 합계에 0으로 넣지 않습니다.
+- `node test_media.js` 및 Chromium 합성 데이터 브라우저 테스트로 URL 제한, 영상 목록/선수 분리, 코스 Par 배열과 길이 표시를 검증합니다. 기존 릴리스 후보 PR #16은 새 기능 검증·동기화 전 별도로 유지합니다.
