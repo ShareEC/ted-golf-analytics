@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import json, os, shutil
+import json, os, shutil, struct
 output=Path(os.environ.get('TED_TEST_OUTPUT','test-output')).resolve();output.mkdir(parents=True,exist_ok=True)
 base=Path(__file__).resolve().parent
 with sync_playwright() as p:
@@ -95,7 +95,8 @@ with sync_playwright() as p:
  assert page.locator('#playerCard .card-abilities>div').count()==6
  assert page.locator('#playerCard .card-medals>div').count()==3
  assert page.locator('#personalQuickName').text_content().strip()=='버디'
- assert page.locator('#personalQuick .kpi').count()==4
+ assert page.locator('#personalQuick .kpi').count()==5
+ assert '대회 참여' in page.locator('#personalQuick').inner_text()
  assert page.locator('#collectPanel').get_attribute('open') is None
  page.locator('#collectPanel > summary').click()
  assert page.locator('#cardTheme').is_visible()
@@ -112,7 +113,9 @@ with sync_playwright() as p:
  with page.expect_download() as dl:
   page.locator('#downloadCard').click()
  dl.value.save_as(str(output/'player-card.png'))
- assert Path(str(output/'player-card.png')).read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+ png=(output/'player-card.png').read_bytes()
+ assert png[:8]==b'\x89PNG\r\n\x1a\n' and png[12:16]==b'IHDR'
+ assert all(300<=v<=5000 for v in struct.unpack('>II',png[16:24]))
  page.locator('#player').select_option('0')
  page.locator('[data-view=overview]').click();page.screenshot(path=str(output/'desktop.png'),full_page=True)
  page.locator('[data-view=personal]').click()
@@ -170,11 +173,13 @@ with sync_playwright() as p:
  tracking.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
  tracking.route('https://lobby.golfzon.com/**/details/hole-info',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}))
  tracking.route('https://ted-snapshot-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
- revision={'n':0,'partial':False}
+ revision={'n':0,'partial':False,'participation':0}
  def snapshot_response(route):
   url=route.request.url
   if '/summary' in url:
-   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7}
+   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7+revision['participation']}
+  elif '/rank/multiple-record/' in url:
+   data=[{'userNo':1,'userNickname':'테스트1','roundCount':3+revision['participation']},{'userNo':2,'userNickname':'테스트2','roundCount':2},{'userNo':3,'userNickname':'테스트3','roundCount':2}]
   elif '/rank/' in url:
    data=[{'userNo':i,'pgCode':100+i,'rank':(1 if i==2 and revision['n'] else 2 if i==1 and revision['n'] else i),'score':(-1 if i==2 and revision['n'] else 0),'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else:
@@ -188,21 +193,30 @@ with sync_playwright() as p:
  def tracking_ready():
   tracking.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  tracking_ready()
+ assert '전체 대회 합계 일치' in tracking.locator('#participationNote').inner_text()
+ assert '최다 참가상' in tracking.locator('#participationTop').inner_text()
+ tracking.locator('#rankRows [data-rank-key=roundCount]').click()
+ assert tracking.locator('#rankRows tbody tr').first.locator('td').nth(7).inner_text()=='3회'
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
  tracking.locator('#snapshotEnable').click()
  def snapshot_count():
   return tracking.evaluate("JSON.parse(localStorage.getItem('ted-golf-1340303-snapshots-v1')).history.length")
  assert snapshot_count()==1
  tracking.locator('#live').click();tracking_ready();assert snapshot_count()==1
- revision['n']=1
+ revision['participation']=1
  tracking.locator('#live').click();tracking_ready();assert snapshot_count()==2
+ assert '누적 참여 3 → 4회 (+1회 증가)' in tracking.locator('#snapshotNews').inner_text()
+ revision['n']=1
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
  assert '1타 개선' in tracking.locator('#snapshotNews').inner_text()
  tracking.locator('[data-view=personal]').click();tracking.locator('#player').select_option(label='테스트2')
  tracking.locator('#playerSnapshotPanel > summary').click()
- assert tracking.locator('#playerSnapshotRows tbody tr').count()==2
+ assert tracking.locator('#playerSnapshotRows tbody tr').count()==3
+ assert '대회 참여' in tracking.locator('#personalQuick').inner_text()
+ assert '2회' in tracking.locator('#personalQuick').inner_text()
  assert tracking.locator('#playerSnapshotChart svg').count()==1
  revision['partial']=True
- tracking.locator('#live').click();tracking_ready();assert snapshot_count()==2
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
  tracking.locator('[data-view=overview]').click()
  tracking.on('dialog',lambda dialog:dialog.accept())
  tracking.locator('#snapshotClear').click()
@@ -277,7 +291,8 @@ with sync_playwright() as p:
  assert 'PERSONAL PERFORMANCE REPORT' in tee.evaluate('window.__printedReport')
  tee.evaluate("document.getElementById('printReport').innerHTML=window.__printedReport;document.body.classList.add('report-print')")
  tee.pdf(path=str(output/'report.pdf'),format='A4',print_background=True,prefer_css_page_size=True)
- assert (output/'report.pdf').read_bytes().startswith(b'%PDF-')
+ pdf=(output/'report.pdf').read_bytes()
+ assert pdf.startswith(b'%PDF-') and len(pdf)>5000 and b'%%EOF' in pdf[-64:]
  tee.evaluate("document.body.classList.remove('report-print');document.getElementById('printReport').innerHTML=''")
  assert not tee.evaluate("document.body.classList.contains('report-print')")
  tee.locator('#player').select_option('1')
@@ -380,6 +395,11 @@ with sync_playwright() as p:
  media.locator('#holeNasmoLoad').click()
  media.wait_for_function("document.getElementById('holeNasmoRows').textContent.includes('거리 유사 후보: 목록 1번') && !document.getElementById('holeNasmoLoad').disabled")
  assert '미확정' in media.locator('#holeNasmoRows').inner_text()
+ for width in [320,390,768,1360]:
+  media.set_viewport_size({'width':width,'height':844})
+  assert media.evaluate('document.documentElement.scrollWidth <= innerWidth'), ('expanded map/video',width)
+ media.set_viewport_size({'width':390,'height':844})
+ media.screenshot(path=str(output/'hole-map.png'),full_page=True)
  assert '드라이버' in media.locator('#holeNasmoRows').inner_text()
  assert media.locator('#holeNasmoRows [data-hole-video]').count()==1
  assert len(media_requests)==5
@@ -418,6 +438,10 @@ with sync_playwright() as p:
  assert '페어웨이' in media.locator('#landingSampleResult').inner_text()
  assert '100.0%' in media.locator('#landingSampleResult').inner_text()
  assert '구질 및 클럽별 적중률이 아닙니다' in media.locator('#landingSampleResult').inner_text()
+ for width in [320,390,768,1360]:
+  media.set_viewport_size({'width':width,'height':844})
+  assert media.evaluate('document.documentElement.scrollWidth <= innerWidth'), ('expanded club/landing',width)
+ media.set_viewport_size({'width':390,'height':844})
  assert len(media_requests)==19
  media.locator('#player').select_option('0')
  assert media.locator('#clubSampleResult').inner_text()==''

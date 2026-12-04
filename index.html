@@ -5,7 +5,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="#0d3b2b" name="theme-color"/>
-<title>TED Golf Analytics v0.9.7</title>
+<title>TED Golf Analytics v1.0.0-rc.3</title>
 <style>
 /* ============================================================
    TED Golf Analytics: "yardage book" theme
@@ -596,6 +596,18 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 .hole-video-row>div{min-width:0;overflow-wrap:anywhere}
 .hole-video-row button{flex:none}
 #holeNasmoVideo{display:block;width:100%;max-width:560px;max-height:65vh;aspect-ratio:16/9;background:#101613;object-fit:contain;border-radius:10px;margin:12px auto}
+/* Release candidate: contain long names and dense mobile grids. */
+#views,.view,.panel,.tablewrap,.toolbar,#selectionBar{min-width:0}
+#selectionHint{min-width:0}
+.rankname,.detail-title,.report-heading,.kpi{overflow-wrap:anywhere}
+@media(max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{min-width:0}.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scoregrid{grid-template-columns:repeat(6,minmax(0,1fr))}#selectionBar .controls{flex-wrap:wrap}#selectionBar select{max-width:52vw}}
+
+#radar .radar-data-edge{stroke:var(--fairway);stroke-width:2;fill:none}
+#radar .radar-missing-axis{stroke-dasharray:4 4;stroke-opacity:.65}
+#radar .radar-missing-label{fill:var(--muted)}
+#radar .radar-missing-bar small:last-child{color:var(--muted)}
+#radar .radar-note{font-size:11px;text-align:center;margin:0 0 10px}
+
 </style>
 </head>
 <body>
@@ -614,7 +626,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <p class="event">TED Championships 2026 / Analytics Lab</p>
 <h1>TED Golf Analytics</h1>
 <p class="lede">내 기록을 발견하고, 라이벌과 비교하며 개인 경기력을 높이는 대회 분석.</p>
-<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v0.9.7 비공식 분석</span></div>
+<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v1.0.0-rc.3 비공식 분석</span></div>
 </div>
 <svg aria-hidden="true" class="holemap" focusable="false" viewBox="0 0 520 330">
 <defs>
@@ -673,13 +685,14 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" hidden="" id="rankPanel">
 <div class="sectionhead"><h2>참가자 순위</h2><span class="small" id="rankCount"></span></div>
 <p class="small" id="rankNote"></p>
-<div class="analysis-filters"><label class="searchlabel">참가자 검색 <input id="rankSearch" placeholder="닉네임으로 검색" type="search"/></label><label>정렬 <select id="rankSort"><option value="rank">대회 순위</option><option value="name">참가자 이름</option><option value="score">상대타수</option><option value="avgDistance">평균 비거리</option><option value="fir">FIR</option><option value="gir">GIR</option><option value="putts">퍼트 수</option></select></label><label>방향 <select id="rankDirection"><option value="asc">오름차순 ▲</option><option value="desc">내림차순 ▼</option></select></label><button id="rankReset" type="button">순위순 초기화</button></div><p class="small">표의 열 제목을 클릭하면 해당 항목으로 정렬되며, 다시 클릭하면 방향이 바뀝니다. 공식 순위는 유지되고 누락 값은 항상 마지막에 표시됩니다.</p>
+<div class="analysis-filters"><label class="searchlabel">참가자 검색 <input id="rankSearch" placeholder="닉네임으로 검색" type="search"/></label><label>정렬 <select id="rankSort"><option value="rank">대회 순위</option><option value="name">참가자 이름</option><option value="score">상대타수</option><option value="avgDistance">평균 비거리</option><option value="fir">FIR</option><option value="gir">GIR</option><option value="putts">퍼트 수</option><option value="roundCount">참여 횟수</option></select></label><label>방향 <select id="rankDirection"><option value="asc">오름차순 ▲</option><option value="desc">내림차순 ▼</option></select></label><button id="rankReset" type="button">순위순 초기화</button></div><p class="small">표의 열 제목을 클릭하면 해당 항목으로 정렬되며, 다시 클릭하면 방향이 바뀝니다. 공식 순위는 유지되고 누락 값은 항상 마지막에 표시됩니다.</p>
 <div class="tablewrap" id="rankRows"></div>
+<section id="participationSummary" hidden><h3>대회 참여 현황</h3><div class="grid" id="participationKpis"></div><p id="participationNote" class="small"></p><div id="participationTop"></div></section>
 </section>
 <div hidden="" id="views">
 <div class="view" data-page="overview" id="view-overview">
 <section class="panel" id="insights"><h2>대회 인사이트</h2><div class="grid" id="overview"></div></section>
-<section class="panel" id="snapshotPanel"><div class="sectionhead"><h2>대회 기록 변화</h2><div class="snapshot-actions"><button type="button" id="snapshotEnable" disabled>이 브라우저에서 추적 시작</button><button type="button" id="snapshotClear" hidden>기록 삭제 및 추적 중지</button></div></div><p class="small">추적을 시작하면 표시 닉네임·순위·대표타수·분석 타이틀만 이 브라우저에 최대 30회 저장합니다. 공용 서버 저장 및 자동 주기 수집은 하지 않습니다. 같은 닉네임을 동일인으로 간주하며 닉네임 변경·재사용은 구분할 수 없습니다.</p><p id="snapshotStatus" role="status" class="small">실제 대회 조회 후 이용할 수 있습니다.</p><div id="snapshotNews"></div></section>
+<section class="panel" id="snapshotPanel"><div class="sectionhead"><h2>대회 기록 변화</h2><div class="snapshot-actions"><button type="button" id="snapshotEnable" disabled>이 브라우저에서 추적 시작</button><button type="button" id="snapshotClear" hidden>기록 삭제 및 추적 중지</button></div></div><p class="small">추적을 시작하면 표시 닉네임·순위·대표타수·확인된 누적 참여 횟수·분석 타이틀만 이 브라우저에 최대 30회 저장합니다. 공용 서버 저장 및 자동 주기 수집은 하지 않습니다. 같은 닉네임을 동일인으로 간주하며 닉네임 변경·재사용은 구분할 수 없습니다.</p><p id="snapshotStatus" role="status" class="small">실제 대회 조회 후 이용할 수 있습니다.</p><div id="snapshotNews"></div></section>
 <section class="panel" id="individualRankPanel"><div class="sectionhead"><h2>개인 경쟁 랭킹</h2><label class="award-filter">분야 <select id="individualRankMode"><option value="ability">종합 능력치</option><option value="titles">타이틀 컬렉션</option><option value="challenge">도전과제 달성</option></select></label></div><p class="small" id="individualRankNote"></p><div class="tablewrap" id="individualRankRows"></div><p class="small">대표 라운드의 비공식 분석 순위이며 대회 공식 순위와 다릅니다. 선수명을 선택하면 개인 기록으로 이동합니다.</p></section>
 <details class="panel detail-panel" id="awardsPanel" open><summary><span class="detail-title">명예의 전당 · 분야별 TOP 3</span><span class="detail-hint">18개 시상 부문</span></summary><div class="detail-body"><div class="sectionhead"><div><p class="small">현재 대표 라운드 기준 비공식 분석상 · 유효 선수 3명 이상 · 공동 순위 포함</p></div><label class="award-filter">분야 <select id="awardGroup"><option value="all">전체 18개</option><option value="score">스코어·홀 공략</option><option value="shot">샷·정확도</option><option value="putt">퍼팅</option><option value="streak">연속 기록·회복</option></select></label></div><p class="small">선수 닉네임을 누르면 개인 타이틀을 확인할 수 있습니다. 동일 기록은 공동 순위(1, 1, 3 방식)로 처리하며 3위 이내 동률을 모두 표시합니다.</p><div class="podium-grid" id="awards"></div></div></details>
 <details class="panel detail-panel" id="competitionPanel"><summary><span class="detail-title">대회 기록 브리핑</span><span class="detail-hint">Par별 챔피언</span></summary><div class="detail-body"><div class="grid" id="parChampions"></div><div class="news" id="news"></div></div></details>
@@ -721,7 +734,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 스코어−퍼트로 추정한 GIR 비율이 공식 집계와 일치(±1%p)할 때에만 스크램블링·버디전환 근사값을 제공합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 선택한 닉네임과 메뉴는 현재 브라우저 탭의 sessionStorage에만 보존하며 조회된 기록 전체는 저장하지 않습니다. 별도로 기록 추적을 시작한 경우에만 이 브라우저의 localStorage에 표시 닉네임·순위·대표타수·타이틀을 최대 30회 저장합니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
 </div>
 </div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v0.9.7 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.3 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
 <div id="printReport" aria-hidden="true"></div>
 <script src="metrics.js"></script><script src="api.js"></script><script src="fun.js"></script><script src="extras.js"></script><script src="extra-ui.js"></script><script src="competition.js"></script><script src="competition-ui.js"></script><script src="dashboard.js"></script><script src="app.js"></script>
