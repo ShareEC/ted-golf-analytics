@@ -69,7 +69,7 @@ function validSnapshot(s){
 function appendSnapshot(history,next){
  if(!validSnapshot(next))return history.slice();
  const last=history.filter(s=>s.scope===next.scope).at(-1);
- if(last&&(next.at<=last.at||JSON.stringify(last.rows)===JSON.stringify(next.rows)))return history.slice();
+ if(last&&(next.at<=last.at||JSON.stringify(last.rows)===JSON.stringify(next.rows)&&!!last.participationVerified===!!next.participationVerified))return history.slice();
  return [...history,next].slice(-30);
 }
 function snapshotChanges(before,after){
