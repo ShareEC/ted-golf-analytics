@@ -16,7 +16,7 @@ async function fetchFixture(url,{signal}={}){
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
 }
-const load=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return loadBest')(Golf,fetchFixture);
+const {loadBest:load,withApiSlot}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot}')(Golf,fetchFixture);
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
@@ -30,5 +30,21 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  variant='emptyCourse';await reject(/코스 요약 구조 미확인/);
  variant='network';await reject(/^Error: NETWORK\/CORS$/);
  variant='json';await reject(/^Error: JSON 응답 오류$/);
+ // Cross-feature shared queue: occupied slots, queued cancellation, failure recovery.
+ let started=0,release=[];
+ const block=()=>{started++;return new Promise(resolve=>release.push(resolve))};
+ const a=[withApiSlot(block),withApiSlot(block),withApiSlot(block)];
+ const ctrl=new AbortController();
+ let cancelledStarted=false;
+ const cancelled=withApiSlot(()=>{cancelledStarted=true},ctrl.signal);
+ const cancellation=assert.rejects(cancelled,/CANCELLED/);
+ const queued=withApiSlot(()=>{started++;return 'queued'});
+ await Promise.resolve();
+ eq(started,3);ctrl.abort();await cancellation;checks++;
+ eq(cancelledStarted,false);
+ release[0]('done');eq(await queued,'queued');eq(started,4);
+ release[1]('done');release[2]('done');await Promise.all(a);
+ await assert.rejects(()=>withApiSlot(()=>{throw Error('fixture failure')}),/fixture failure/);checks++;
+ eq(await withApiSlot(()=>42),42);
  console.log(checks+' API regression assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
