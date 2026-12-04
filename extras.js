@@ -260,5 +260,19 @@ function landingSummary(data){
  });
  return {expected:data.expected,received:rows.length,groups};
 }
-root.Extras={clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+/* Distance similarity only. Carry and total movement are distinct quantities.
+ * Suppress ambiguous, incomplete, and penalty/drop observations; never assign
+ * a verified shot or use this for club accuracy statistics. */
+function holeVideoCandidates(shots,clips){
+ const eligible=(shots||[]).map((s,i)=>({index:i+1,d:s.distance,g:teeGround(s.ground)})).filter(s=>Number.isFinite(s.d)&&s.d>=2&&['fairway','rough','bunker','apron','green'].includes(s.g));
+ const rows=clips.rows.map(r=>{
+  const matches=r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2?eligible.filter(s=>Math.abs(s.d-r.carry)<=Math.max(3,r.carry*.06)).map(s=>s.index):[];
+  return {...r,matches};
+ });
+ const counts=new Map();for(const r of rows)for(const i of r.matches)counts.set(i,(counts.get(i)||0)+1);
+ const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
+ return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
+}
+root.Extras={holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
