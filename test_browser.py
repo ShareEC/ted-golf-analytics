@@ -331,15 +331,16 @@ with sync_playwright() as p:
  assert 'SYNTHETIC_FADE' not in media.locator('#holeShotRows').inner_text()
  assert media.locator('#holeMapBody .map-point').count()==2
  assert media.locator('#holeMapBody .map-segment').count()==1
- assert '보정 좌표 격자' in media.locator('#holeMapStatus').inner_text()
+ media.wait_for_function("document.querySelector('#holeMapBody img')?.naturalWidth===351 && document.getElementById('holeMapStatus').textContent.includes('코스 배경 적용')")
+ assert media.locator('#holeMapBody img').is_visible()
+ assert media.locator('#holeMapShot,#holeMapImageLoad').count()==0
  media.locator('#holeMapTee').select_option('white')
  assert media.locator('#holeMapBody .map-point circle').first.get_attribute('cx')=='196.20'
- media.locator('#holeMapShot').select_option('1')
- assert '230.0m' in media.locator('#holeMapBody > p').inner_text()
- assert len(media_requests)==1
+ assert media.locator('#holeMapBody .map-point.muted,#holeMapBody .map-segment.muted').count()==0
+ assert len(media_requests)==2
  media.locator('#holeShotLoad').click()
  media.wait_for_function("!document.getElementById('holeShotLoad').disabled")
- assert len(media_requests)==1
+ assert len(media_requests)==2
  media.locator('#holeShotSelect').select_option('7')
  assert media.locator('#holeShotLoad').is_disabled()
  assert '특수 측정' in media.locator('#holeShotStatus').inner_text()
@@ -347,7 +348,7 @@ with sync_playwright() as p:
  media.locator('#holeShotSelect').select_option('2')
  media.locator('#holeShotLoad').click()
  media.wait_for_function("document.getElementById('holeShotStatus').textContent.includes('HTTP 404')")
- assert len(media_requests)==2
+ assert len(media_requests)==3
  media_requests.clear()
  media.locator('#nasmoLoad').click()
  media.wait_for_function("document.querySelectorAll('#nasmoClips button').length===2")
@@ -368,16 +369,27 @@ with sync_playwright() as p:
  assert '3636m' in media.locator('#courseLengthTotals').inner_text()
  assert '3726m' in media.locator('#courseLengthTotals').inner_text()
  assert '400m' in media.locator('#courseTable tr[data-hole="1"]').inner_text()
- assert len(media_requests)==3
+ assert len(media_requests)==2
  media.locator('[data-view=personal]').click()
  media.locator('#scorecard [data-shot-hole="1"]').click()
  media.locator('#holeShotLoad').click()
  media.wait_for_function("document.querySelector('#holeMapBody img')?.naturalWidth===351")
  assert media.locator('#holeMapBody img').is_visible()
  assert media.locator('#holeMapBody .map-point').count()==2
- assert len(media_requests)==4
+ assert len(media_requests)==3
+ media.locator('#holeNasmoLoad').click()
+ media.wait_for_function("document.getElementById('holeNasmoRows').textContent.includes('거리 유사 후보: 목록 1번') && !document.getElementById('holeNasmoLoad').disabled")
+ assert '미확정' in media.locator('#holeNasmoRows').inner_text()
+ assert '드라이버' in media.locator('#holeNasmoRows').inner_text()
+ assert media.locator('#holeNasmoRows [data-hole-video]').count()==1
+ assert len(media_requests)==5
+ media.locator('#holeNasmoRows [data-hole-video]').click()
+ media.wait_for_function("document.getElementById('holeNasmoVideo').getAttribute('src')?.endsWith('/test/video.mp4')")
+ assert len(media_requests)==5
  media.locator('#holeShotSelect').select_option('7')
  assert media.locator('#holeMapPanel').is_hidden()
+ assert media.locator('#holeNasmoPanel').is_hidden()
+ assert media.locator('#holeNasmoVideo').get_attribute('src') is None
  assert media.locator('#schemaPanel').is_hidden()
  media.goto('https://media-test.invalid/?tools=1')
  media.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
