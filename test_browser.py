@@ -21,11 +21,12 @@ with sync_playwright() as p:
  expected=[str(i) for i in range(1,19)]
  assert page.locator('#courseTable tr[data-hole]').evaluate_all('(rows)=>rows.map(r=>r.dataset.hole)')==expected
  page.locator('#courseSort').select_option('difficulty')
- ranks=page.locator('#courseTable tr[data-hole] td:nth-child(6)').all_text_contents()
+ course_headers=page.locator('#courseTable th').all_text_contents()
+ ranks=page.locator(f'#courseTable tr[data-hole] td:nth-child({course_headers.index("난이도 순위")+1})').all_text_contents()
  assert [int(r) for r in ranks]==sorted(int(r) for r in ranks)
  assert page.locator('#holebars .holebar b').all_text_contents()==expected
  page.locator('#courseSort').select_option('birdie')
- bird=[float(v.rstrip('%')) for v in page.locator('#courseTable tr[data-hole] td:nth-child(4)').all_text_contents()]
+ bird=[float(v.rstrip('%')) for v in page.locator(f'#courseTable tr[data-hole] td:nth-child({course_headers.index("버디 이하")+1})').all_text_contents()]
  assert bird==sorted(bird,reverse=True)
  page.locator('#courseSort').select_option('hole')
  assert page.locator('#courseTable tr[data-hole]').evaluate_all('(rows)=>rows.map(r=>r.dataset.hole)')==expected
