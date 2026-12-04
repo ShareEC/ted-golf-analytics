@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),Golf=require('./metrics.js');
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++};
-let variant='normal',shotRequests=0,active=0,peak=0;
+let variant='normal',shotRequests=0,active=0,peak=0,awardRequests=0;
 const response=data=>({ok:true,json:async()=>data});
 async function fetchFixture(url,{signal}={}){
  if(variant==='network')throw Error('private URL should not leak');
@@ -11,8 +11,9 @@ async function fetchFixture(url,{signal}={}){
   if(signal?.aborted)throw Error('cancelled');
   return response([{distance:220,ground:'페어웨이',x:1},{distance:100,ground:'그린'},{distance:2,ground:'그린'},{distance:1,ground:'홀인'}]);
  }
- if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123'}],wtmName:'Fixture'}});
- if(url.includes('/rank/'))return response({data:[1,2,3].map(i=>({userNo:i,pgCode:100+i,rank:variant==='badRank'&&i===2?0:i,score:0,userNickname:variant==='collision'?['A','A','A (#1)'][i-1]:'P'+i}))});
+ if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123'}],wtmName:'Fixture',joinCount:3,roundCount:6}});
+ if(url.includes('/rank/multiple-record/')){awardRequests++;throw Error('obsolete endpoint');}
+ if(url.includes('/rank/'))return response({data:[1,2,3].map(i=>({userNo:i,pgCode:100+i,rank:variant==='badRank'&&i===2?0:i,score:0,roundCount:variant==='missingCount'&&i===2?null:i,userNickname:variant==='collision'?['A','A','A (#1)'][i-1]:'P'+i}))});
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
 }
@@ -20,8 +21,9 @@ const {loadBest:load,withApiSlot}=new Function('Golf','fetch',fs.readFileSync(__
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
- eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,true);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
+ eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
  await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
+ variant='missingCount';r=await load('1340303',()=>{},true);eq(r.participation.complete,false);eq(r.ranking.map(p=>p.roundCount),[null,null,null]);eq(awardRequests,0);
  variant='collision';r=await load('1340303',()=>{},true);eq(new Set(r.ranking.map(x=>x.name)).size,3);eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,false);
  variant='badRank';r=await load('1340303',()=>{},true);eq(r.ranking[1].rank,null);eq(r.snapshotEligible,false);
  variant='partial';r=await load('1340303',()=>{},true);eq(r.ranking.length,3);eq(r.dataset.rounds.length,2);eq(r.message.includes('HTTP 503 1명'),true);eq(r.snapshotEligible,false);
