@@ -227,33 +227,16 @@ function createMediaSource(refs,wtm){
 /* Only explicit positive integer cumulative counts. Join by transient userNo,
  * or exact uniquely occurring nickname if a row has no userNo. Never sum
  * recordCount or infer missing participants from award rankings. */
-function participationCounts(all,sets,totalRounds){
- const byId=new Map(all.map((p,i)=>[String(p.userNo),i])),byName=new Map(),values=all.map(()=>new Set());
- const validCount=x=>{const n=Golf.num(x);return Number.isSafeInteger(n)&&n>=1?n:null;};
- for(let i=0;i<all.length;i++){const name=all[i].userNickname;if(typeof name==='string'&&name.trim()){const key=name.trim();if(!byName.has(key))byName.set(key,[]);byName.get(key).push(i);}}
- const invalid=new Set();
- for(const rows of sets){if(!Array.isArray(rows))continue;for(const r of rows){
-  if(!r||typeof r!=='object')continue;
-  let i;
-  if(r.userNo!=null){i=byId.get(String(r.userNo));if(i===undefined)continue;if(typeof r.userNickname==='string'&&r.userNickname.trim()&&typeof all[i].userNickname==='string'&&r.userNickname.trim()!==all[i].userNickname.trim()){invalid.add(i);continue;}}
-  else {const a=typeof r.userNickname==='string'?byName.get(r.userNickname.trim()):null;if(a?.length===1)i=a[0];}
-  if(i===undefined||r.roundCount==null)continue;
-  const n=validCount(r.roundCount);if(n===null)invalid.add(i);else values[i].add(n);
- }}
- const total=validCount(totalRounds);
- const counts=values.map((v,i)=>invalid.has(i)||v.size!==1?null:[...v][0]);
- // Sum cannot exceed official event total, if available. A race between
- // summary and accumulated data can also trigger this guard.
- const sum=counts.reduce((n,x)=>n+(x??0),0),inconsistent=total!==null&&sum>total;
- return {counts:inconsistent?counts.map(()=>null):counts,received:sets.filter(Array.isArray).length,conflicts:invalid.size+values.filter((v,i)=>v.size>1&&!invalid.has(i)).length,inconsistent,total};
-}
-async function loadParticipation(ts,all,total){
- const sets=await Promise.all([1,2,3,4].map(async type=>{try{
-  const q=new URLSearchParams({recordType:String(type),tsCode:ts});
-  const data=(await request('rank/multiple-record/'+encodeURIComponent(ts)+'/course/accumulation?'+q)).data;
-  return Array.isArray(data)&&data.length<=1000?data:null;
- }catch(e){return null;}}));
- return participationCounts(all,sets,total);
+// Authoritative count is present on each stroke ranking row (live probe 2026-12-04).
+// Do not use partial award leaderboards or estimate individual counts.
+function participationCounts(all,summary){
+ const positive=x=>(typeof x==='number'||typeof x==='string'&&/^\d+$/.test(x))&&Number.isSafeInteger(Number(x))&&Number(x)>0?Number(x):null;
+ const total=positive(summary?.roundCount),joinCount=positive(summary?.joinCount);
+ const counts=all.map(r=>positive(r?.roundCount));
+ const valid=counts.filter(n=>n!==null).length,sum=counts.reduce((n,x)=>n+(x??0),0);
+ const unique=new Set(all.map(r=>r?.userNo==null?'':String(r.userNo)));
+ const complete=Array.isArray(summary?.ccInfo)&&summary.ccInfo.length===1&&all.length>0&&valid===all.length&&unique.size===all.length&&!unique.has('')&&joinCount===all.length&&total!==null&&sum===total;
+ return {counts:complete?counts:all.map(()=>null),complete,valid,total,joinCount,expected:all.length,source:'stroke'};
 }
 
 async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');const s=(await request('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0]?.tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode), all=[], keys=new Set();let exhausted=false;
@@ -263,10 +246,9 @@ async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if
  const reserved=new Set(base),used=new Set();
  const names=base.map((name,i)=>{let candidate=name;if(base.filter(x=>x===name).length>1||used.has(name)){let j=1;do{candidate=name+' (#'+(i+1)+(j===1?'':'-'+j)+')';j++;}while(reserved.has(candidate)||used.has(candidate));}used.add(candidate);return candidate;});
  const integer=(x,min=-Infinity)=>{const v=Golf.num(x);return Number.isInteger(v)&&v>=min?v:null;};
- const mediaRefs=new Map();const ranking=all.map((p,i)=>{const avatar=showNames?playerAvatar(p.userNo):null;if(showNames)mediaRefs.set(names[i],{avatar,pg:decimalId(p.pgCode),user:decimalId(p.userNo)});return {name:names[i],rank:integer(p.rank,1),score:integer(p.score),avatar,roundCount:null};});onRanking(ranking,{eventName:String(s.wtmName||'TED Championships 2026'),joinCount:s.joinCount,roundCount:s.roundCount});
- const participation=await loadParticipation(ts,all,s.roundCount);
- ranking.forEach((r,i)=>{r.roundCount=participation.counts[i];});
- const participationMeta={received:participation.received,conflicts:participation.conflicts,inconsistent:participation.inconsistent,total:participation.total,joinCount:integer(s.joinCount,1)};
+ const participation=participationCounts(all,s);
+ const mediaRefs=new Map();const ranking=all.map((p,i)=>{const avatar=showNames?playerAvatar(p.userNo):null;if(showNames)mediaRefs.set(names[i],{avatar,pg:decimalId(p.pgCode),user:decimalId(p.userNo)});return {name:names[i],rank:integer(p.rank,1),score:integer(p.score),avatar,roundCount:participation.counts[i]};});
+ const {counts,...participationMeta}=participation;
  onRanking(ranking,{eventName:String(s.wtmName||'TED Championships 2026'),joinCount:s.joinCount,roundCount:s.roundCount,participation:participationMeta});
  // No raw identifiers leave this transient scope; aliases not stable across requests.
  let next=0,failed=0;const rounds=[],teeRefs=new Map(),failures=new Map();async function worker(){while(next<all.length){const i=next++,p=all[i];try{const data=(await request('scorecard/'+encodeURIComponent(p.pgCode)+'/'+encodeURIComponent(p.userNo))).data,si=data.scorecardInfo;const r=Golf.validate({player:names[i],roundKey:'best-'+(i+1),date:typeof si.gameDate==='string'?si.gameDate:'',officialRank:ranking[i].rank,avgDistance:si.avgDistance,fir:si.onFairway,gir:si.onGreen,holes:data.scorecardHole.map(h=>({no:h.holeNo,par:h.basicPar,score:h.score,putts:h.puttingCount}))});const rankScore=ranking[i].score;if(rankScore===null||Golf.metric(r).total!==rankScore)throw Error('순위/스코어 합계 불일치');rounds.push(r);if((typeof si.userId==='string'&&si.userId.trim()&&si.userId.length<=256)||Number.isFinite(si.userId)){const max=Golf.num(si.maxDistance);teeRefs.set(r.player,{pg:String(p.pgCode),uid:String(si.userId),holes:r.holes,maxDistance:max!==null&&max>0?max:null})}else{const max=Golf.num(si.maxDistance);if(max!==null&&max>0)teeRefs.set(r.player,{pg:null,uid:null,holes:r.holes,maxDistance:max})}}catch(e){failed++;const reason=/^HTTP \d{3}$|^TIMEOUT \(12초\)$|^NETWORK\/CORS$|^JSON 응답 오류$|^순위\/스코어 합계 불일치$/.test(e.message)?e.message:'스코어카드 구조·유효성 오류';failures.set(reason,(failures.get(reason)||0)+1);}progress(rounds.length+failed,all.length)}}
