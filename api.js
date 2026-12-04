@@ -47,10 +47,10 @@ function createTeeSource(refs){
  // Per-hole normalized ordered shot lists shared by all selected-player analysis modes.
  // Identifiers remain only in this closure, and are not persisted.
  const cache=new Map();
- async function loadHoles(name,mode,progress=()=>{},signal){
+ async function loadHoles(name,mode,progress=()=>{},signal,only=null){
   const ref=refs.get(name);if(!ref?.uid)throw Error('샷 조회 정보 없음');
   if(signal?.aborted)throw Error('CANCELLED');
-  const holes=ref.holes.filter(h=>h.no!==7&&h.no!==15&&(mode!=='tee'||h.par>=4));
+  const holes=ref.holes.filter(h=>h.no!==7&&h.no!==15&&(mode!=='tee'||h.par>=4)&&(only===null||h.no===only));
   let cursor=0,done=0;const rows=[];
   async function worker(){
    while(cursor<holes.length&&!signal?.aborted){
@@ -70,6 +70,12 @@ function createTeeSource(refs){
  return {
   available:name=>!!refs.get(name)?.uid,
   maxDistance:name=>refs.get(name)?.maxDistance??null,
+  async loadHole(name,no,signal){
+   const ref=refs.get(name);
+   if(!ref?.uid||!Number.isInteger(no)||[7,15].includes(no)||!ref.holes.some(h=>h.no===no))throw Error('조회 가능한 홀 없음');
+   const data=await loadHoles(name,'all',()=>{},signal,no);
+   return data.rows[0];
+  },
   async inspect(name,no,signal){
    const ref=refs.get(name);if(!ref?.uid||!ref.holes.some(h=>h.no===no))throw Error('샷 조회 정보 없음');
    return requestShot(ref,no,signal,true);
