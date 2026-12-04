@@ -1,9 +1,12 @@
 name: Verify dashboard
 on:
   push:
-    branches: ['main', 'feature/automatic-map-hole-nasmo']
+    branches: ['main', 'release/**']
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -21,6 +24,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: node test.js
+      - run: node test_api.js
       - run: node test_radar.js
       - run: node test_media.js
       - run: node test_schema.js
