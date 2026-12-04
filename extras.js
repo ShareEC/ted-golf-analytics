@@ -58,13 +58,13 @@ function makeSnapshot(scope,ranking,players,awards,at){
  for(const r of ranking){
   const p=map.get(r.name);
   if(!p||typeof r.name!=='string'||!r.name.trim()||r.name.length>75||seen.has(r.name)||!Number.isInteger(r.rank)||r.rank<1||!Number.isInteger(r.score)||r.score!==p.total)return null;
-  seen.add(r.name);rows.push({name:r.name,rank:r.rank,score:r.score,titles:root.Fun.playerAwards(r.name,awards).map(t=>[t.id,t.rank]).sort((a,b)=>a[0].localeCompare(b[0]))});
+  seen.add(r.name);rows.push({name:r.name,rank:r.rank,score:r.score,...(Number.isSafeInteger(r.roundCount)&&r.roundCount>0?{roundCount:r.roundCount}:{}),titles:root.Fun.playerAwards(r.name,awards).map(t=>[t.id,t.rank]).sort((a,b)=>a[0].localeCompare(b[0]))});
  }
  rows.sort((a,b)=>a.name.localeCompare(b.name,'ko')||(a.name<b.name?-1:a.name>b.name?1:0));
  return {scope,at,rows};
 }
 function validSnapshot(s){
- return !!s&&typeof s.scope==='string'&&s.scope.length>0&&s.scope.length<=300&&Number.isFinite(s.at)&&s.at>0&&s.at<=8640000000000000&&Array.isArray(s.rows)&&s.rows.length>0&&s.rows.length<=100&&new Set(s.rows.map(r=>r?.name)).size===s.rows.length&&s.rows.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=75&&Number.isInteger(r.rank)&&r.rank>0&&Number.isInteger(r.score)&&Array.isArray(r.titles)&&r.titles.length<=18&&r.titles.every(t=>Array.isArray(t)&&typeof t[0]==='string'&&/^[a-z0-9]+$/.test(t[0])&&Number.isInteger(t[1])&&t[1]>=1&&t[1]<=3)&&new Set(r.titles.map(t=>t[0])).size===r.titles.length);
+ return !!s&&typeof s.scope==='string'&&s.scope.length>0&&s.scope.length<=300&&Number.isFinite(s.at)&&s.at>0&&s.at<=8640000000000000&&Array.isArray(s.rows)&&s.rows.length>0&&s.rows.length<=100&&new Set(s.rows.map(r=>r?.name)).size===s.rows.length&&s.rows.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=75&&Number.isInteger(r.rank)&&r.rank>0&&Number.isInteger(r.score)&&(r.roundCount===undefined||Number.isSafeInteger(r.roundCount)&&r.roundCount>0)&&Array.isArray(r.titles)&&r.titles.length<=18&&r.titles.every(t=>Array.isArray(t)&&typeof t[0]==='string'&&/^[a-z0-9]+$/.test(t[0])&&Number.isInteger(t[1])&&t[1]>=1&&t[1]<=3)&&new Set(r.titles.map(t=>t[0])).size===r.titles.length);
 }
 function appendSnapshot(history,next){
  if(!validSnapshot(next))return history.slice();
@@ -80,8 +80,8 @@ function snapshotChanges(before,after){
   const p=old.get(r.name);if(!p)return [];
   const prior=new Map(p.titles),next=new Map(r.titles);
   const added=r.titles.filter(t=>!prior.has(t[0])),lost=p.titles.filter(t=>!next.has(t[0])),moved=r.titles.filter(t=>prior.has(t[0])&&prior.get(t[0])!==t[1]).map(t=>[t[0],prior.get(t[0]),t[1]]);
-  const rankDelta=p.rank-r.rank,scoreDelta=p.score-r.score;
-  return rankDelta||scoreDelta||added.length||lost.length||moved.length?[{name:r.name,oldRank:p.rank,rank:r.rank,rankDelta,oldScore:p.score,score:r.score,scoreDelta,added,lost,moved}]:[];
+  const rankDelta=p.rank-r.rank,scoreDelta=p.score-r.score,oldRoundCount=p.roundCount??null,roundCount=r.roundCount??null,roundDelta=oldRoundCount!==null&&roundCount!==null?roundCount-oldRoundCount:null;
+  return rankDelta||scoreDelta||roundDelta||added.length||lost.length||moved.length?[{name:r.name,oldRank:p.rank,rank:r.rank,rankDelta,oldScore:p.score,score:r.score,scoreDelta,...(roundDelta!==null?{oldRoundCount,roundCount,roundDelta}:{}),added,lost,moved}]:[];
  }).sort((a,b)=>Math.abs(b.scoreDelta)-Math.abs(a.scoreDelta)||Math.abs(b.rankDelta)-Math.abs(a.rankDelta)||a.name.localeCompare(b.name,'ko'));
  return {joined,missing,changes,rosterChanged:joined.length>0||missing.length>0};
 }
