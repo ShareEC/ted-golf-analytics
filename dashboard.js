@@ -392,7 +392,7 @@ async function inspectSelectedSchema(){
  const current=()=>schemaOwner===owner&&!ctrl.signal.aborted;
  const safeError=e=>/^(HTTP \d{3}|TIMEOUT|NETWORK\/CORS|JSON 오류|샷 응답 형식 미확인|나스모 목록 형식 미확인|샷 조회 정보 없음|나스모 조회 정보 없음)$/.test(e?.message)?e.message:'응답 조회 또는 구조 오류';
  const result={schemaVersion:1,hole:no,scope:'선택 홀 샷 목록 + 나스모 목록 + 해당 홀 첫 영상 1개',shot:null,nasmoList:null,nasmoDetail:null,status:{}};
- renderSchema();$('schemaStatus').textContent='샷 응답 필드 확인 중…';
+ renderSchema();renderSampleAnalysis();$('schemaStatus').textContent='샷 응답 필드 확인 중…';
  try{
   if(source?.available(p.player)){try{result.shot=await source.inspect(p.player,no,ctrl.signal);result.status.shot='수신';}catch(e){result.status.shot=safeError(e);}}else result.status.shot='조회 정보 없음';
   if(!current())return;
@@ -403,7 +403,7 @@ async function inspectSelectedSchema(){
   $('schemaCopy').disabled=false;
   const n=[result.shot,result.nasmoList,result.nasmoDetail].filter(Boolean).length;
   $('schemaStatus').textContent='필드 구조 '+n+'/3종 수신 · 구질 후보 표시(candidate)는 이름 기반이며 의미·단위 미검증입니다.';
- }finally{if(current()){schemaAbort=null;renderSchema();}}
+ }finally{if(current()){schemaAbort=null;renderSchema();renderSampleAnalysis();}}
 }
 function initSchema(){
  $('schemaPanel').hidden=new URLSearchParams(location.search).get('tools')!=='1';
