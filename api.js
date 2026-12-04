@@ -4,7 +4,32 @@ const Fairway='https://fairway.golfzon.com/v1/tournament/';
 async function request(path){const ctrl=new AbortController(), t=setTimeout(()=>ctrl.abort(),12000);try{const r=await fetch(Fairway+path,{signal:ctrl.signal,credentials:'omit',cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
 
 const ShotEndpoint='https://lobby.golfzon.com/v1/dotcom/scorecard/score/target/';
-async function requestShot(ref,no,signal){
+
+function describeFields(payload){
+ const fields=new Map(),containers=/^(data|result|record|records|shot|shots|shotData|shotInfo|ball|ballData|ballInfo|club|clubData|clubInfo|swing|swingData|swingInfo|flight|flightData|trajectory|metrics|measurement|measurements|detail|details|items|list|statistics|stats|position|coordinates|launch|spin|sensor|sensorData)$/i;
+ const safeKey=k=>/^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(k);
+ const candidate=k=>/flight|curve|curvature|trajectory|shape|direction|azimuth|spin|launch|angle|speed|carry|apex|height|club|face|path|handed|shotType|ballType|distance/i.test(k)&&!/image|movie|video|file|url|link|token|password|secret|user|nick|email|phone|address|id$|key$/i.test(k);
+ let nodes=0,limited=false,omitted=0;
+ function visit(v,path,depth,expand){
+  if(++nodes>3000){limited=true;return;}
+  const type=v===null?'null':Array.isArray(v)?'array':typeof v;
+  if(!fields.has(path)){if(fields.size>=250){limited=true;return;}fields.set(path,{path,types:new Set(),count:0,candidate:candidate(path.split('.').at(-1).replace(/\[\]$/,''))});}
+  const field=fields.get(path);field.types.add(type);field.count++;
+  if(depth>=4){if(type==='array'||type==='object')limited=true;return;}
+  if(type==='array'){if(!expand)return;if(v.length>64)limited=true;for(const x of v.slice(0,64))visit(x,path+'[]',depth+1,true);}
+  else if(type==='object'&&expand){
+   const keys=Object.keys(v);if(keys.length>100)limited=true;
+   for(const k of keys.slice(0,100)){
+    if(!safeKey(k)){omitted++;continue;}
+    visit(v[k],path+'.'+k,depth+1,containers.test(k));
+   }
+  }
+ }
+ visit(payload,'$',0,true);
+ return {fields:[...fields.values()].map(f=>({path:f.path,types:[...f.types].sort(),count:f.count,candidate:f.candidate})).sort((a,b)=>a.path.localeCompare(b.path)),limited,omitted};
+}
+
+async function requestShot(ref,no,signal,inspect=false){
  const ctrl=new AbortController(),abort=()=>ctrl.abort();
  if(signal?.aborted)throw Error('CANCELLED');
  signal?.addEventListener('abort',abort,{once:true});
@@ -14,6 +39,7 @@ async function requestShot(ref,no,signal){
   if(!response.ok)throw Error('HTTP '+response.status);
   let data;try{data=await response.json()}catch(e){throw Error('JSON 오류')}
   if(!Array.isArray(data)||data.length>64||data.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('샷 응답 형식 미확인');
+  if(inspect)return describeFields(data);
   return data.map(x=>{const d=Golf.num(x.distance);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):''};});
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
@@ -44,6 +70,10 @@ function createTeeSource(refs){
  return {
   available:name=>!!refs.get(name)?.uid,
   maxDistance:name=>refs.get(name)?.maxDistance??null,
+  async inspect(name,no,signal){
+   const ref=refs.get(name);if(!ref?.uid||!ref.holes.some(h=>h.no===no))throw Error('샷 조회 정보 없음');
+   return requestShot(ref,no,signal,true);
+  },
   async load(name,progress,signal){
    const data=await loadHoles(name,'tee',progress,signal);
    return {...data,rows:data.rows.map(({shots,...r})=>({...r,distance:shots[0]?.distance??null,ground:shots[0]?.ground??''}))};
@@ -90,6 +120,22 @@ function createMediaSource(refs,wtm){
    if(!movie||(no!==null&&no!==item.no))throw Error('영상 정보 미확인 또는 홀 불일치');
    const carry=Golf.num(d?.carry),club=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'].includes(d?.clubType)?d.clubType:null;
    const out={no:item.no,movie,image,club,carry:carry!==null&&carry>=0?carry:null};details.set(key,out);return out;
+  },
+  async inspect(name,no,signal){
+   const r=refs.get(name);if(!r?.pg||!r?.user||!Number.isInteger(no)||no<1||no>18)throw Error('나스모 조회 정보 없음');
+   const data=await publicJson(NasmoEndpoint+'tournament/'+r.pg+'/'+r.user,signal);
+   if(signal?.aborted)throw Error('CANCELLED');
+   if(!Array.isArray(data)||data.length>200)throw Error('나스모 목록 형식 미확인');
+   const list=describeFields(data),entry=data.find(h=>Golf.num(h?.holeNo)===no&&(decimalId(h?.nasmoSeq)||decimalId(h?.tournamentNasmoSeq)));
+   const seq=entry&&(decimalId(entry.nasmoSeq)||decimalId(entry.tournamentNasmoSeq));
+   if(!seq)return {list,detail:null,detailStatus:'선택 홀 영상 없음'};
+   try{
+    const raw=await publicJson(NasmoEndpoint+seq,signal);
+    if(signal?.aborted)throw Error('CANCELLED');
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('영상 상세 형식 미확인');
+    const hole=Golf.num(raw.holeNo);if(hole!==null&&hole!==no)throw Error('홀 불일치');
+    return {list,detail:describeFields(raw),detailStatus:'선택 홀 첫 영상 1개'};
+   }catch(e){if(signal?.aborted)throw Error('CANCELLED');return {list,detail:null,detailStatus:'상세 조회 실패 · '+e.message};}
   },
   async course(pars,signal){
    if(String(wtm)!=='1340303')throw Error('코스 연결 정보 없음');
