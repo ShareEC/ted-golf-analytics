@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import json, os, shutil
+import json, os, shutil, struct
 output=Path(os.environ.get('TED_TEST_OUTPUT','test-output')).resolve();output.mkdir(parents=True,exist_ok=True)
 base=Path(__file__).resolve().parent
 with sync_playwright() as p:
@@ -112,7 +112,9 @@ with sync_playwright() as p:
  with page.expect_download() as dl:
   page.locator('#downloadCard').click()
  dl.value.save_as(str(output/'player-card.png'))
- assert Path(str(output/'player-card.png')).read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+ png=(output/'player-card.png').read_bytes()
+ assert png[:8]==b'\x89PNG\r\n\x1a\n' and png[12:16]==b'IHDR'
+ assert all(300<=v<=5000 for v in struct.unpack('>II',png[16:24]))
  page.locator('#player').select_option('0')
  page.locator('[data-view=overview]').click();page.screenshot(path=str(output/'desktop.png'),full_page=True)
  page.locator('[data-view=personal]').click()
@@ -277,7 +279,8 @@ with sync_playwright() as p:
  assert 'PERSONAL PERFORMANCE REPORT' in tee.evaluate('window.__printedReport')
  tee.evaluate("document.getElementById('printReport').innerHTML=window.__printedReport;document.body.classList.add('report-print')")
  tee.pdf(path=str(output/'report.pdf'),format='A4',print_background=True,prefer_css_page_size=True)
- assert (output/'report.pdf').read_bytes().startswith(b'%PDF-')
+ pdf=(output/'report.pdf').read_bytes()
+ assert pdf.startswith(b'%PDF-') and len(pdf)>5000 and b'%%EOF' in pdf[-64:]
  tee.evaluate("document.body.classList.remove('report-print');document.getElementById('printReport').innerHTML=''")
  assert not tee.evaluate("document.body.classList.contains('report-print')")
  tee.locator('#player').select_option('1')
@@ -380,6 +383,11 @@ with sync_playwright() as p:
  media.locator('#holeNasmoLoad').click()
  media.wait_for_function("document.getElementById('holeNasmoRows').textContent.includes('거리 유사 후보: 목록 1번') && !document.getElementById('holeNasmoLoad').disabled")
  assert '미확정' in media.locator('#holeNasmoRows').inner_text()
+ for width in [320,390,768,1360]:
+  media.set_viewport_size({'width':width,'height':844})
+  assert media.evaluate('document.documentElement.scrollWidth <= innerWidth'), ('expanded map/video',width)
+ media.set_viewport_size({'width':390,'height':844})
+ media.screenshot(path=str(output/'hole-map.png'),full_page=True)
  assert '드라이버' in media.locator('#holeNasmoRows').inner_text()
  assert media.locator('#holeNasmoRows [data-hole-video]').count()==1
  assert len(media_requests)==5
@@ -418,6 +426,10 @@ with sync_playwright() as p:
  assert '페어웨이' in media.locator('#landingSampleResult').inner_text()
  assert '100.0%' in media.locator('#landingSampleResult').inner_text()
  assert '구질 및 클럽별 적중률이 아닙니다' in media.locator('#landingSampleResult').inner_text()
+ for width in [320,390,768,1360]:
+  media.set_viewport_size({'width':width,'height':844})
+  assert media.evaluate('document.documentElement.scrollWidth <= innerWidth'), ('expanded club/landing',width)
+ media.set_viewport_size({'width':390,'height':844})
  assert len(media_requests)==19
  media.locator('#player').select_option('0')
  assert media.locator('#clubSampleResult').inner_text()==''
