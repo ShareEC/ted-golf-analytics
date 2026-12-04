@@ -83,7 +83,7 @@ function renderSnapshots(){
   for(const r of diff.changes){
    const parts=[];
    if(r.scoreDelta)parts.push('대표타수 '+sign(r.oldScore)+' → '+sign(r.score)+' ('+(r.scoreDelta>0?r.scoreDelta+'타 개선':(-r.scoreDelta)+'타 증가·정정 가능')+')');
-   if(r.roundDelta!==null&&r.roundDelta!==0)parts.push('누적 참여 '+r.oldRoundCount+' → '+r.roundCount+'회 ('+(r.roundDelta>0?'+'+r.roundDelta+'회 증가':Math.abs(r.roundDelta)+'회 감소·정정 가능')+')');
+   if(Number.isFinite(r.roundDelta)&&r.roundDelta!==0)parts.push('누적 참여 '+r.oldRoundCount+' → '+r.roundCount+'회 ('+(r.roundDelta>0?'+'+r.roundDelta+'회 증가':Math.abs(r.roundDelta)+'회 감소·정정 가능')+')');
    if(r.rankDelta)parts.push('순위 '+r.oldRank+' → '+r.rank+' ('+(r.rankDelta>0?'↑ ':'↓ ')+Math.abs(r.rankDelta)+'계단)');
    if(r.added.length)parts.push('새 분석 타이틀 '+r.added.map(medal).join(', '));
    if(r.lost.length)parts.push('분석 타이틀 제외 '+r.lost.map(medal).join(', '));
