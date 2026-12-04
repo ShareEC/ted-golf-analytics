@@ -294,7 +294,7 @@ with sync_playwright() as p:
  media=b.new_page(viewport={'width':390,'height':844})
  media_errors=[];media.on('pageerror',lambda e:media_errors.append(str(e)))
  media_requests=[]
- media.route('https://media-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ media.route('https://media-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
  media.route('https://fairway.golfzon.com/**',tee_response)
  media.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
  media.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
@@ -302,10 +302,12 @@ with sync_playwright() as p:
   url=route.request.url;media_requests.append(url)
   if '/details/hole-info' in url:
    data={'holeInfoList':[[{'basicPar':3 if g==0 and h==5 else 4,'backTee':400+g*10+h,'ladyTee':320+h} for h in range(9)] for g in range(2)]}
+  elif '/record/1/list' in url:
+   data=[{'distance':230,'ground':'페어웨이','ballFlight':'SYNTHETIC_FADE','ballData':{'launchAngle':12},'userId':'PRIVATE_TEST_ID'}]
   elif '/nasmo/tournament/' in url:
    data=[{'holeNo':1,'nasmoSeq':123,'tournamentNasmoSeq':123},{'holeNo':2,'nasmoSeq':124}]
   elif url.endswith('/nasmo/123'):
-   data={'holeNo':1,'clubType':'DRIVER','carry':220,'moviePath':'test/video.mp4','imagePath':'test/image.jpg'}
+   data={'holeNo':1,'clubType':'DRIVER','carry':220,'ballSpeed':65,'moviePath':'test/video.mp4','imagePath':'test/image.jpg'}
   else:
    route.fulfill(status=404,headers={'Access-Control-Allow-Origin':'*'});return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=data)
@@ -334,6 +336,21 @@ with sync_playwright() as p:
  assert '3726m' in media.locator('#courseLengthTotals').inner_text()
  assert '400m' in media.locator('#courseTable tr[data-hole="1"]').inner_text()
  assert len(media_requests)==3
+ assert media.locator('#schemaPanel').is_hidden()
+ media.goto('https://media-test.invalid/?tools=1')
+ media.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
+ media.locator('[data-view=personal]').click()
+ media.locator('#schemaPanel > summary').click()
+ media.locator('#schemaLoad').click()
+ media.wait_for_function("document.getElementById('schemaOutput').value.length>0")
+ schema=json.loads(media.locator('#schemaOutput').input_value())
+ assert schema['hole']==1
+ assert any(f['path']=='$[].ballFlight' and f['candidate'] for f in schema['shot']['fields'])
+ assert any(f['path']=='$.ballSpeed' and f['candidate'] for f in schema['nasmoDetail']['fields'])
+ assert 'SYNTHETIC_FADE' not in json.dumps(schema) and 'PRIVATE_TEST_ID' not in json.dumps(schema)
+ assert 'test/video.mp4' not in json.dumps(schema)
+ media.locator('#player').select_option('2')
+ assert media.locator('#schemaOutput').input_value()==''
  assert not media_errors,media_errors
  media.close()
  b.close()
