@@ -125,15 +125,34 @@ function createMediaSource(refs,wtm){
    for(const h of data){const no=Golf.num(h?.holeNo);if(!Number.isInteger(no)||no<1||no>18)continue;for(const raw of [h.nasmoSeq,h.tournamentNasmoSeq]){const seq=decimalId(raw);if(seq&&!seen.has(seq)){seen.add(seq);clips.push({seq,no});}}}
    clips.sort((a,b)=>a.no-b.no||a.seq.localeCompare(b.seq,undefined,{numeric:true}));lists.set(name,clips);return clips;
   },
-  async clip(name,seq,signal){
+  async detail(name,seq,signal){
    if(signal?.aborted)throw Error('CANCELLED');
    const item=lists.get(name)?.find(x=>x.seq===seq);if(!item)throw Error('선택 영상 없음');
    const key=JSON.stringify([name,seq]);if(details.has(key))return details.get(key);
    const d=await publicJson(NasmoEndpoint+seq,signal);if(signal?.aborted)throw Error('CANCELLED');
-   const movie=mediaPath(d?.moviePath),image=mediaPath(d?.imagePath),no=Golf.num(d?.holeNo);
-   if(!movie||(no!==null&&no!==item.no))throw Error('영상 정보 미확인 또는 홀 불일치');
-   const carry=Golf.num(d?.carry),club=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'].includes(d?.clubType)?d.clubType:null;
-   const out={no:item.no,movie,image,club,carry:carry!==null&&carry>=0?carry:null};details.set(key,out);return out;
+   if(!d||typeof d!=='object'||Array.isArray(d))throw Error('영상 상세 형식 미확인');
+   const movie=mediaPath(d.moviePath),image=mediaPath(d.imagePath),no=Golf.num(d.holeNo);
+   if(d.holeNo!=null&&(no===null||no!==item.no))throw Error('영상 정보 미확인 또는 홀 불일치');
+   const carry=Golf.num(d.carry),club=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'].includes(d.clubType)?d.clubType:null;
+   const out={no:item.no,movie,image,club,carry:carry!==null&&carry>=0?carry:null};
+   // Do not cache malformed playback URLs or incomplete observations.
+   if(movie&&club&&out.carry!==null&&out.carry>0)details.set(key,out);return out;
+  },
+  async clip(name,seq,signal){
+   const out=await this.detail(name,seq,signal);
+   if(!out.movie)throw Error('영상 정보 미확인 또는 홀 불일치');return out;
+  },
+  async statistics(name,progress=()=>{},signal){
+   const list=await this.list(name,signal),items=list.slice(0,36),rows=[];
+   let cursor=0,done=0;
+   const worker=async()=>{while(cursor<items.length&&!signal?.aborted){
+    const item=items[cursor++];let row;
+    try{const d=await this.detail(name,item.seq,signal);row={no:item.no,status:'ok',club:d.club,carry:d.carry};}
+    catch(e){if(signal?.aborted)return;row={no:item.no,status:'error',club:null,carry:null};}
+    if(signal?.aborted)return;rows.push(row);progress(++done,items.length);
+   }};
+   await Promise.all(Array.from({length:3},worker));if(signal?.aborted)throw Error('CANCELLED');
+   return {listed:list.length,requested:items.length,rows};
   },
   async inspect(name,no,signal){
    const r=refs.get(name);if(!r?.pg||!r?.user||!Number.isInteger(no)||no<1||no>18)throw Error('나스모 조회 정보 없음');

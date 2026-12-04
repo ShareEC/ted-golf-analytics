@@ -393,6 +393,23 @@ with sync_playwright() as p:
  assert 'test/video.mp4' not in json.dumps(schema)
  media.locator('#player').select_option('2')
  assert media.locator('#schemaOutput').input_value()==''
+ media_requests.clear()
+ media.locator('#clubSamplePanel > summary').click()
+ media.locator('#clubSampleLoad').click()
+ media.wait_for_function("document.getElementById('clubSampleResult').textContent.includes('상세 수신 1개') && !document.getElementById('clubSampleLoad').disabled")
+ assert '클럽 확인 1개' in media.locator('#clubSampleResult').inner_text()
+ assert '220.0m' in media.locator('#clubSampleResult').inner_text()
+ assert '실패 1개' in media.locator('#clubSampleResult').inner_text()
+ assert len(media_requests)==3
+ media.locator('#landingSampleLoad').click()
+ media.wait_for_function("document.getElementById('landingSampleResult').textContent.includes('1/16홀') && !document.getElementById('landingSampleLoad').disabled")
+ assert '페어웨이' in media.locator('#landingSampleResult').inner_text()
+ assert '100.0%' in media.locator('#landingSampleResult').inner_text()
+ assert '구질 및 클럽별 적중률이 아닙니다' in media.locator('#landingSampleResult').inner_text()
+ assert len(media_requests)==19
+ media.locator('#player').select_option('0')
+ assert media.locator('#clubSampleResult').inner_text()==''
+ assert media.locator('#landingSampleResult').inner_text()==''
  assert not media_errors,media_errors
  media.close()
  b.close()
