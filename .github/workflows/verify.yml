@@ -22,6 +22,7 @@ jobs:
           python-version: '3.12'
       - run: node test.js
       - run: node test_api.js
+      - run: node test_radar.js
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
       - run: python test_browser.py
