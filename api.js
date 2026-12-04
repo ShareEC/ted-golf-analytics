@@ -29,6 +29,14 @@ function describeFields(payload){
  return {fields:[...fields.values()].map(f=>({path:f.path,types:[...f.types].sort(),count:f.count,candidate:f.candidate})).sort((a,b)=>a.path.localeCompare(b.path)),limited,omitted};
 }
 
+function shotPosition(x,y){
+ const a=Golf.num(x),b=Golf.num(y);
+ return a!==null&&b!==null&&Math.abs(a)<=1e7&&Math.abs(b)<=1e7?[a,b]:null;
+}
+function courseMapUrl(path){
+ if(typeof path!=='string'||!/^\/[A-Za-z0-9_/-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)||path.length>400||path.includes('//'))return null;
+ return 'https://i.gzcdn.net/images/cc'+path;
+}
 async function requestShot(ref,no,signal,inspect=false){
  const ctrl=new AbortController(),abort=()=>ctrl.abort();
  if(signal?.aborted)throw Error('CANCELLED');
@@ -40,7 +48,7 @@ async function requestShot(ref,no,signal,inspect=false){
   let data;try{data=await response.json()}catch(e){throw Error('JSON 오류')}
   if(!Array.isArray(data)||data.length>64||data.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('샷 응답 형식 미확인');
   if(inspect)return describeFields(data);
-  return data.map(x=>{const d=Golf.num(x.distance);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):''};});
+  return data.map(x=>{const d=Golf.num(x.distance);const pos=shotPosition(x.x,x.y),tee=shotPosition(x.teeX,x.teeY);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):'',...(pos?{position:pos}:{}),...(tee?{teePosition:tee}:{})};});
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 function createTeeSource(refs){
@@ -148,7 +156,7 @@ function createMediaSource(refs,wtm){
    const data=await publicJson(CourseEndpoint,signal),groups=data?.holeInfoList;
    if(!Array.isArray(groups)||groups.length!==2||groups.some(g=>!Array.isArray(g)||g.length!==9)||pars.length!==18)throw Error('코스 구조 미확인');
    const length=x=>{const n=Golf.num(x);return n!==null&&n>0&&n<=1000?n:null;};
-   const rows=groups.flat().map((h,i)=>({no:i+1,par:Golf.num(h?.basicPar),black:length(h?.backTee),red:length(h?.ladyTee)}));
+   const rows=groups.flat().map((h,i)=>({no:i+1,par:Golf.num(h?.basicPar),black:length(h?.backTee),red:length(h?.ladyTee),mapImage:courseMapUrl(h?.mapUrl)}));
    if(rows.some((h,i)=>h.par!==pars[i]))throw Error('코스 Par 배열 불일치');
    return rows;
   }
