@@ -10,19 +10,18 @@ function switchView(key,scroll=true){if(!viewKeys.includes(key))return;if(key!==
 function showRank(rows,origin,partial=false){ranked=rows;rankOrigin=origin;rankPartial=partial;$('rankPanel').hidden=!rows.length||(!$('views').hidden&&activeView!=='overview');renderRank();}
 
 let participationMeta=null;
-function participationText(n){return Number.isSafeInteger(n)&&n>0?n+'회':'미확인';}
+function participationText(n){return Number.isSafeInteger(n)&&n>0?n+'회':'—';}
+function participationReady(){return rankOrigin.startsWith('골프존')&&participationMeta?.complete===true&&ranked.length===participationMeta.joinCount&&ranked.every(r=>Number.isSafeInteger(r.roundCount)&&r.roundCount>0)&&ranked.reduce((n,r)=>n+r.roundCount,0)===participationMeta.total;}
 function renderParticipation(){
- const root=$('participationSummary'),note=$('participationNote'),top=$('participationTop');
- const meta=participationMeta,live=rankOrigin.startsWith('골프존');
+ const root=$('participationSummary'),note=$('participationNote'),top=$('participationTop'),meta=participationMeta,live=rankOrigin.startsWith('골프존');
  root.hidden=!live||!meta;
- if(!live||!meta){note.textContent='';top.innerHTML='';return;}
- const confirmed=ranked.filter(r=>Number.isSafeInteger(r.roundCount)&&r.roundCount>0).sort((a,b)=>b.roundCount-a.roundCount||a.name.localeCompare(b.name,'ko'));
- const avg=meta.total!==null&&Number.isSafeInteger(meta.joinCount)&&meta.joinCount>0?meta.total/meta.joinCount:null;
- $('participationKpis').innerHTML=kpi('대회 누적 라운드',participationText(meta.total),'공식 대회 요약')+kpi('참가자 평균',avg===null?'—':fmt(avg,1)+'회','전체 대회 요약 기준')+kpi('개별 참여 확인',confirmed.length+'/'+ranked.length+'명','누적 기록 API');
- const complete=meta.received===4&&confirmed.length===ranked.length&&ranked.length===meta.joinCount&&!meta.inconsistent&&meta.total!==null&&confirmed.reduce((n,r)=>n+r.roundCount,0)===meta.total;
- note.textContent='누적 기록 API '+meta.received+'/4종 수신 · 미확인 '+(ranked.length-confirmed.length)+'명'+(meta.conflicts?' · 불일치 '+meta.conflicts+'명':'')+(meta.inconsistent?' · 합계 검증 불일치: 개별 횟수 미확인':'')+' · '+(complete?'전체 대회 합계 일치':'확인된 표본 기준 · 전체 참가자의 횟수는 보장되지 않음');
- const leaders=confirmed.filter(r=>r.roundCount===confirmed[0]?.roundCount);
- top.innerHTML=confirmed.length?'<h3>'+(complete?'최다 참가상':'확인 표본 최다 참여')+'</h3><p class="small">'+leaders.slice(0,5).map(r=>esc(r.name)).join(', ')+(leaders.length>5?' 외 '+(leaders.length-5)+'명':'')+' · '+leaders[0].roundCount+'회</p><div class="tablewrap"><table><thead><tr><th>참여 순위'+(complete?'':' (표본)')+'</th><th>참가자</th><th>누적 라운드</th></tr></thead><tbody>'+confirmed.filter((r,i)=>1+confirmed.filter(x=>x.roundCount>r.roundCount).length<=5).map(r=>'<tr><td>'+(1+confirmed.filter(x=>x.roundCount>r.roundCount).length)+'위</td><td>'+esc(r.name)+'</td><td>'+r.roundCount+'회</td></tr>').join('')+'</tbody></table></div>':'<p class="small">확인된 개별 참여 횟수 없음</p>';
+ if(!live||!meta){note.textContent='';top.innerHTML='';$('participationKpis').innerHTML='';return;}
+ if(!participationReady()){$('participationKpis').innerHTML='';top.innerHTML='';note.textContent='전체 참여 횟수 검증 보류 · 참가자 수 또는 누적 라운드 합계 불일치, 필드 누락 가능 · 해당 통계는 사용하지 않습니다.';return;}
+ const confirmed=ranked.slice().sort((a,b)=>b.roundCount-a.roundCount||a.name.localeCompare(b.name,'ko'));
+ $('participationKpis').innerHTML=kpi('대회 누적 라운드',participationText(meta.total),'공식 대회 요약')+kpi('참가자 평균',fmt(meta.total/meta.joinCount,1)+'회','전체 대회 기준')+kpi('검증된 참여 횟수',confirmed.length+'/'+meta.joinCount+'명','스트로크 순위 API');
+ note.textContent='스트로크 순위 API · 전체 대회 합계 일치 · 개별 참여 횟수 '+confirmed.length+'/'+meta.joinCount+'명 검증 완료';
+ const leaders=confirmed.filter(r=>r.roundCount===confirmed[0].roundCount);
+ top.innerHTML='<h3>최다 참가상</h3><p class="small">'+leaders.slice(0,5).map(r=>esc(r.name)).join(', ')+(leaders.length>5?' 외 '+(leaders.length-5)+'명':'')+' · '+leaders[0].roundCount+'회</p><div class="tablewrap"><table><thead><tr><th>참여 순위</th><th>참가자</th><th>누적 라운드</th></tr></thead><tbody>'+confirmed.filter(r=>1+confirmed.filter(x=>x.roundCount>r.roundCount).length<=5).map(r=>'<tr><td>'+(1+confirmed.filter(x=>x.roundCount>r.roundCount).length)+'위</td><td>'+esc(r.name)+'</td><td>'+r.roundCount+'회</td></tr>').join('')+'</tbody></table></div>';
 }
 
 const rankColumns=[['rank','순위','asc'],['name','참가자','asc'],['score','상대타수','asc'],['avgDistance','평균 비거리','desc'],['fir','FIR','desc'],['gir','GIR','desc'],['putts','퍼트','asc'],['roundCount','참여 횟수','desc']];
@@ -35,12 +34,15 @@ function sortedRank(rows,metrics,key,direction){
  return rows.slice().sort((a,b)=>{const av=value(a),bv=value(b),va=valid(av),vb=valid(bv);if(va!==vb)return va?-1:1;if(va&&vb){const d=key==='name'?av.localeCompare(bv,'ko',{numeric:true}):av-bv;if(d)return d*factor;}return (a.rank??Infinity)-(b.rank??Infinity)||a.name.localeCompare(b.name,'ko',{numeric:true});});
 }
 function renderRank(){
+ const useParticipation=participationReady(),option=$('rankSort').querySelector('option[value="roundCount"]');
+ if(option){option.hidden=!useParticipation;option.disabled=!useParticipation;}
+ if(!useParticipation&&$('rankSort').value==='roundCount'){$('rankSort').value='rank';$('rankDirection').value='asc';}
  const q=$('rankSearch').value.trim().toLocaleLowerCase(),sort=rankColumn($('rankSort').value)[0],asc=$('rankDirection').value!=='desc',direction=asc?'asc':'desc',metricByName=new Map((ms||[]).map(m=>[m.player,m])),rows=sortedRank(ranked.filter(r=>r.name.toLocaleLowerCase().includes(q)),metricByName,sort,direction);
  $('rankCount').textContent=rows.length+' / '+ranked.length+'명';
  $('rankNote').textContent=rankOrigin+(rankPartial?' · 상세 스코어카드 조회 전 또는 일부 실패: 분석 가능 선수만 상세 보기 제공':'');
  const focusKey=document.activeElement?.dataset?.rankKey,table=$('rankRows'),scrollLeft=table.scrollLeft,scrollTop=table.scrollTop;
- const head=rankColumns.map(([key,label])=>'<th scope="col"'+(sort===key?' aria-sort="'+(asc?'ascending':'descending')+'"':'')+'><button type="button" class="rank-sort-button" data-rank-key="'+key+'" title="'+label+' 기준 정렬">'+label+' <span aria-hidden="true">'+(sort===key?(asc?'▲':'▼'):'↕')+'</span></button></th>').join('');
- table.innerHTML='<table><thead><tr>'+head+'<th scope="col">분석</th></tr></thead><tbody>'+rows.map(r=>{const i=ms&&ds&&rankOrigin.startsWith('골프존')&&ds.kind!=='best'?-1:(ms||[]).findIndex(m=>m.player===r.name);return '<tr data-rank="'+esc(r.rank??'')+'"><td><span class="rankno">'+esc(r.rank??'—')+'</span></td><td class="rankname" title="'+esc(r.name)+'">'+avatarMarkup(r.name,r.avatar)+ '<span>'+esc(r.name)+'</span></td><td class="'+(r.score<0?'good':'')+'">'+sign(r.score)+'</td><td>'+(i>=0&&Number.isFinite(ms[i].avgDistance)?fmt(ms[i].avgDistance,1)+'m':'—')+'</td><td>'+(i>=0?percent(ms[i].fir):'—')+'</td><td>'+(i>=0?percent(ms[i].gir):'—')+'</td><td>'+(i>=0?fmt(ms[i].putts,0):'—')+'</td><td>'+participationText(r.roundCount)+'</td><td>'+(i>=0?'<button data-player-index="'+i+'">내 기록</button>':'미확인')+'</td></tr>'}).join('')+'</tbody></table>'+(rows.length?'':'<p>검색 결과 없음</p>');
+ const head=rankColumns.filter(c=>c[0]!=='roundCount'||useParticipation).map(([key,label])=>'<th scope="col"'+(sort===key?' aria-sort="'+(asc?'ascending':'descending')+'"':'')+'><button type="button" class="rank-sort-button" data-rank-key="'+key+'" title="'+label+' 기준 정렬">'+label+' <span aria-hidden="true">'+(sort===key?(asc?'▲':'▼'):'↕')+'</span></button></th>').join('');
+ table.innerHTML='<table><thead><tr>'+head+'<th scope="col">분석</th></tr></thead><tbody>'+rows.map(r=>{const i=ms&&ds&&rankOrigin.startsWith('골프존')&&ds.kind!=='best'?-1:(ms||[]).findIndex(m=>m.player===r.name);return '<tr data-rank="'+esc(r.rank??'')+'"><td><span class="rankno">'+esc(r.rank??'—')+'</span></td><td class="rankname" title="'+esc(r.name)+'">'+avatarMarkup(r.name,r.avatar)+ '<span>'+esc(r.name)+'</span></td><td class="'+(r.score<0?'good':'')+'">'+sign(r.score)+'</td><td>'+(i>=0&&Number.isFinite(ms[i].avgDistance)?fmt(ms[i].avgDistance,1)+'m':'—')+'</td><td>'+(i>=0?percent(ms[i].fir):'—')+'</td><td>'+(i>=0?percent(ms[i].gir):'—')+'</td><td>'+(i>=0?fmt(ms[i].putts,0):'—')+'</td>'+(useParticipation?'<td>'+participationText(r.roundCount)+'</td>':'')+'<td>'+(i>=0?'<button data-player-index="'+i+'">내 기록</button>':'미확인')+'</td></tr>'}).join('')+'</tbody></table>'+(rows.length?'':'<p>검색 결과 없음</p>');
  for(const b of table.querySelectorAll('[data-rank-key]'))b.onclick=()=>setRankSort(b.dataset.rankKey,true);
  bindAvatars(table);
  for(const b of table.querySelectorAll('[data-player-index]'))b.onclick=()=>{$('player').value=b.dataset.playerIndex;player();renderRivals();updateSelection();switchView('personal')};
@@ -61,6 +63,7 @@ function captureSnapshot(){
  const state=snapshotState();if(!state.enabled||!snapshotContext?.eligible)return;
  const next=Extras.makeSnapshot(snapshotContext.scope,snapshotContext.ranking,ms,awardResults,Date.now());
  if(!next){snapshotContext.eligible=false;snapshotContext.reason='순위와 상세 기록 불일치';return;}
+ if(participationReady())next.participationVerified=true;
  const history=Extras.appendSnapshot(state.history,next);
  if(history.length!==state.history.length||history.at(-1)!==state.history.at(-1))if(!writeSnapshots(history))snapshotContext.reason='스냅샷 저장 실패';
 }
@@ -70,7 +73,7 @@ function setSnapshotContext(result){
  captureSnapshot();renderSnapshots();updateSelection();renderParticipation();
 }
 function renderSnapshots(){
- const state=snapshotState(),ctx=snapshotContext,history=ctx?state.history.filter(s=>s.scope===ctx.scope):[],last=history.at(-1),prev=history.at(-2),diff=last&&prev?Extras.snapshotChanges(prev,last):null;
+ const state=snapshotState(),ctx=snapshotContext,verifiedHistory=state.history.map(s=>s.participationVerified===true&&s.rows.every(r=>Number.isSafeInteger(r.roundCount)&&r.roundCount>0)?s:{...s,rows:s.rows.map(({roundCount,...r})=>r)}),history=ctx?verifiedHistory.filter(s=>s.scope===ctx.scope):[],last=history.at(-1),prev=history.at(-2),diff=last&&prev?Extras.snapshotChanges(prev,last):null;
  $('snapshotEnable').hidden=state.enabled;$('snapshotEnable').disabled=!ctx?.eligible||!!state.error;
  $('snapshotClear').hidden=!state.enabled&&!state.error;
  $('snapshotStatus').textContent=state.error||(!state.enabled?(!ctx?.eligible?(ctx?.reason||'실제 대회의 유효 조회 후 추적을 시작할 수 있습니다.'):'기록 추적 꺼짐 · 활성화 이후 변경된 관측값만 이 브라우저에 저장합니다.'):!ctx?'현재 실제 대회 비교 불가 · 기존 저장 기록은 유지됩니다.':ctx.reason||('저장 '+history.length+'회 · 최근 기록 '+(last?snapshotDate(last.at):'없음')+' · 동일 기록 반복 조회는 저장하지 않음'));
@@ -92,10 +95,12 @@ function renderSnapshots(){
   }
  }
  $('snapshotNews').innerHTML=!state.enabled||!ctx?'':!last?'<p>첫 유효 조회부터 기준 기록을 생성합니다.</p>':!prev?'<p>기준 기록 저장 완료. 이후 변경된 조회 결과와 비교합니다.</p>':'<div class="snapshot-period">'+snapshotDate(prev.at)+' → '+snapshotDate(last.at)+'</div>'+(diff?.rosterChanged?'<p class="small">관측 참가자 구성이 달라졌습니다. 상대 순위 및 타이틀은 표본 변화의 영향을 받을 수 있습니다.</p>':'')+'<ul class="snapshot-news">'+(news.join('')||'<li>확인된 변화 없음</li>')+'</ul>';
- const p=ms?.[+$('player').value],timeline=p&&ctx?Extras.playerTimeline(state.history,ctx.scope,p.player):[];
+ const p=ms?.[+$('player').value],timeline=p&&ctx?Extras.playerTimeline(verifiedHistory,ctx.scope,p.player):[];
  $('playerSnapshotPanel').hidden=!state.enabled||!ctx||!p;
  $('playerSnapshotNote').textContent='동일 표시 닉네임을 기준으로 비교한 저장된 관측값입니다. 실제 라운드 날짜·전체 경기 이력·동일인 여부를 보장하지 않습니다.';
- $('playerSnapshotRows').innerHTML=timeline.length?'<table><thead><tr><th>관측 시점</th><th>순위</th><th>대표타수</th><th>누적 참여</th><th>분석 타이틀</th></tr></thead><tbody>'+timeline.slice().reverse().map(x=>'<tr><td>'+snapshotDate(x.at)+'</td><td>'+(x.row?x.row.rank+'위':'미확인')+'</td><td>'+(x.row?sign(x.row.score):'—')+'</td><td>'+participationText(x.row?.roundCount)+'</td><td>'+(x.row?x.row.titles.length+'개':'—')+'</td></tr>').join('')+'</tbody></table>':'<p>저장된 관측 기록 없음</p>';
+ const showCounts=timeline.length>0&&timeline.every(x=>Number.isSafeInteger(x.row?.roundCount)&&x.row.roundCount>0),knownCounts=timeline.filter(x=>Number.isSafeInteger(x.row?.roundCount)&&x.row.roundCount>0);
+ $('playerSnapshotRows').innerHTML=timeline.length?'<table><thead><tr><th>관측 시점</th><th>순위</th><th>대표타수</th>'+(showCounts?'<th>누적 참여</th>':'')+'<th>분석 타이틀</th></tr></thead><tbody>'+timeline.slice().reverse().map(x=>'<tr><td>'+snapshotDate(x.at)+'</td><td>'+(x.row?x.row.rank+'위':'미확인')+'</td><td>'+(x.row?sign(x.row.score):'—')+'</td>'+(showCounts?'<td>'+participationText(x.row.roundCount)+'</td>':'')+'<td>'+(x.row?x.row.titles.length+'개':'—')+'</td></tr>').join('')+'</tbody></table>':'<p>저장된 관측 기록 없음</p>';
+ if(!showCounts&&knownCounts.length)$('playerSnapshotRows').innerHTML+='<h4>전체 검증된 참여 기록</h4><table><thead><tr><th>관측 시점</th><th>누적 참여</th></tr></thead><tbody>'+knownCounts.slice().reverse().map(x=>'<tr><td>'+snapshotDate(x.at)+'</td><td>'+participationText(x.row.roundCount)+'</td></tr>').join('')+'</tbody></table>';
  renderSnapshotChart(timeline);
 }
 function renderSnapshotChart(timeline){
@@ -347,7 +352,7 @@ function renderPersonalReport(){
  block('2. 영역별 경기력',shotInfo+'<p class="small">상세는 조회된 표본만 표시합니다. 클럽·목표 거리·퍼트 시작 거리·인과 관계는 확인하지 않습니다.</p>')+
  block('3. 평균 대비 타수 차이','<div class="grid">'+kpi('전체 타수 차이',delta(r.delta,'타'))+kpi('퍼트 차이',delta(r.puttDelta,'타'))+kpi('비퍼트 차이',delta(r.nonPuttDelta,'타'))+'</div><p class="small">전체 차이 = 퍼트 차이 + 비퍼트 차이. 본인 제외 동일 홀 평균 대비 산술 분해(양수 = 더 많은 타수). 비퍼트는 페널티를 포함할 수 있으며 티샷·어프로치 손실을 분리한 값이 아닙니다. 모든 홀에 비교 대상이 2명 이상일 때 합계 표시.</p><h4>평균보다 타수가 많은 홀 TOP 5</h4><div class="tablewrap"><table><thead><tr><th>홀</th><th>내 상대타수</th><th>타 선수 평균</th><th>전체 차이</th><th>퍼트 차이</th><th>비퍼트 차이</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(rows?'':'<p class="small">비교 표본 부족 또는 해당 홀 없음</p>'))+
  block('4. 연습 우선순위 TOP 3',r.priorities.length?'<ol class="report-priorities">'+r.priorities.map(x=>'<li><b>'+esc(x.label)+'</b><small>'+esc(x.reason)+'</small><p>'+esc(x.action)+'</p></li>').join('')+'</ol><p class="small">퍼트 상한 개선 → 큰 스코어 → 비교 취약 지표 순의 규칙 기반 제안입니다. 절감 타수 예측이나 스윙 진단이 아닙니다.</p>':'<p>현재 기준에서 우선 개선 항목을 특정할 수 없습니다. 데이터 부족 또는 확인된 약점 없음.</p>')+
- block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v1.0.0-rc.3 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
+ block('5. 목표 순위와 개선 시나리오','<p><b>'+esc(target)+'</b></p><div class="tablewrap"><table><thead><tr><th>목표</th><th>필요 절감</th></tr></thead><tbody>'+r.rank.goals.map(g=>'<tr><td>TOP '+g.k+'</td><td>'+(g.need===0?'현재 달성':g.reachable?g.need+'타':'이론상 불가')+'</td></tr>').join('')+'</tbody></table></div><p class="small">다른 선수 기록 고정, 동일 타수 공동 순위. 최대 2퍼트 시나리오와 목표 절감 타수를 합산하지 않습니다. 전체 라운드 이력이나 미래 성적 예측이 아닙니다.</p>')+'<p class="small report-end">TED Golf Analytics · v1.0.0-rc.4 · 현재 분석 표본 기준 · 설정 동일성 미검증</p>';
  $('reportStatus').textContent=(puttingView?.busy||teeView?.busy||approachView?.busy)?'샷 상세 조회 진행 중':(!teeSource?.available(p.player)?'스코어카드 기반 리포트 · 상세 샷 조회 불가':(t&&a&&u?'세 영역 상세 결과 반영 · 수신 및 유효 표본 수 확인':'스코어카드 기반 리포트 · 미조회 상세는 별도 표시'));
 }
 async function loadSelectedReport(){
@@ -537,7 +542,7 @@ function updateSelection(){
  if(!p){$('personalQuickName').textContent='선택 선수';$('personalQuickDate').textContent='';$('personalQuick').innerHTML='';return;}
  $('personalQuickName').textContent=p.player;$('personalQuickDate').textContent=(p.date||'날짜 미확인')+' · '+(ds.kind==='demo'?'가상 라운드':ds.kind==='best'?'대표 라운드':'제공 이력의 최신 라운드');
  const rank=1+ms.filter(m=>m.total<p.total).length;
- $('personalQuick').innerHTML=[kpi('상대타수',sign(p.total),'총 '+p.strokes+'타'),kpi('표본 스코어 순위',rank+'위',ms.length+'명 기준'),kpi('평균 비거리',Number.isFinite(p.avgDistance)&&p.avgDistance>0?fmt(p.avgDistance,1)+'m':'—'),kpi('총 퍼트',fmt(p.putts,0)+'타'),kpi('대회 참여',participationText(ds.kind==='best'&&rankOrigin.startsWith('골프존')?ranked.find(r=>r.name===p.player)?.roundCount:null),'누적 기록 API · 전체 이력 아님')].join('');renderSnapshots();renderShotPanels();renderMedia();renderCourseLengths();
+ $('personalQuick').innerHTML=[kpi('상대타수',sign(p.total),'총 '+p.strokes+'타'),kpi('표본 스코어 순위',rank+'위',ms.length+'명 기준'),kpi('평균 비거리',Number.isFinite(p.avgDistance)&&p.avgDistance>0?fmt(p.avgDistance,1)+'m':'—'),kpi('총 퍼트',fmt(p.putts,0)+'타'),...(ds.kind==='best'&&participationReady()?[kpi('대회 참여',participationText(ranked.find(r=>r.name===p.player)?.roundCount),'전체 검증 완료 · 스트로크 순위 API')]:[])].join('');renderSnapshots();renderShotPanels();renderMedia();renderCourseLengths();
 }
 function dashboardData(){for(const id of ['toolbar','selectionBar','viewNav','views'])$(id).hidden=false;$('mode').dataset.kind=ds.kind;$('status').dataset.state='success';$('rankSearch').value='';showRank(ms.map(m=>({name:m.player,rank:m.officialRank??1+ms.filter(x=>x.total<m.total).length,score:m.total})).sort((a,b)=>a.rank-b.rank),ds.kind==='demo'?'가상 데이터 · 공식 순위 아님':ds.kind==='history'?'제공 이력의 최신 라운드 · 표본 순위':'분석 가능 대표 라운드 · 공식 순위가 없으면 표본 순위');updateSelection();switchView(activeView,false);}
 function startLive(){participationMeta=null;savePreference();resetMedia();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
