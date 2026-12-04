@@ -545,6 +545,12 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 #selectionHint{min-width:0}
 .rankname,.detail-title,.report-heading,.kpi{overflow-wrap:anywhere}
 @media(max-width:420px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{min-width:0}.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.scoregrid{grid-template-columns:repeat(6,minmax(0,1fr))}#selectionBar .controls{flex-wrap:wrap}#selectionBar select{max-width:52vw}}
+
+#radar .radar-data-edge{stroke:var(--fairway);stroke-width:2;fill:none}
+#radar .radar-missing-axis{stroke-dasharray:4 4;stroke-opacity:.65}
+#radar .radar-missing-label{fill:var(--muted)}
+#radar .radar-missing-bar small:last-child{color:var(--muted)}
+#radar .radar-note{font-size:11px;text-align:center;margin:0 0 10px}
 </style>
 </head>
 <body>
