@@ -1,7 +1,7 @@
 name: Verify dashboard
 on:
   push:
-    branches: ['main', 'feature/shot-schema-inspector']
+    branches: ['main', 'feature/hole-shot-detail']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -24,6 +24,7 @@ jobs:
       - run: node test_radar.js
       - run: node test_media.js
       - run: node test_schema.js
+      - run: node test_hole.js
       - run: python -m pip install playwright==1.55.0
       - run: python -m playwright install --with-deps chromium
       - run: python test_browser.py

@@ -318,6 +318,29 @@ with sync_playwright() as p:
  assert media_requests==[]
  media.locator('[data-view=personal]').click()
  assert media.locator('#personalAvatar img').count()==1
+ assert media.locator('#scorecard [data-shot-hole]').count()==18
+ media.locator('#scorecard [data-shot-hole="1"]').click()
+ assert media.locator('#holeShotPanel').evaluate('e=>e.open')
+ assert 'Par 4' in media.locator('#holeShotSummary').inner_text()
+ assert media_requests==[]
+ media.locator('#holeShotLoad').click()
+ media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
+ assert '230.0m' in media.locator('#holeShotRows').inner_text()
+ assert '개수 불일치' in media.locator('#holeShotRows').inner_text()
+ assert 'SYNTHETIC_FADE' not in media.locator('#holeShotRows').inner_text()
+ assert len(media_requests)==1
+ media.locator('#holeShotLoad').click()
+ media.wait_for_function("!document.getElementById('holeShotLoad').disabled")
+ assert len(media_requests)==1
+ media.locator('#holeShotSelect').select_option('7')
+ assert media.locator('#holeShotLoad').is_disabled()
+ assert '특수 측정' in media.locator('#holeShotStatus').inner_text()
+ assert media.locator('#holeShotRows').inner_text()==''
+ media.locator('#holeShotSelect').select_option('2')
+ media.locator('#holeShotLoad').click()
+ media.wait_for_function("document.getElementById('holeShotStatus').textContent.includes('HTTP 404')")
+ assert len(media_requests)==2
+ media_requests.clear()
  media.locator('#nasmoLoad').click()
  media.wait_for_function("document.querySelectorAll('#nasmoClips button').length===2")
  assert len(media_requests)==1
@@ -330,6 +353,8 @@ with sync_playwright() as p:
  assert media.locator('#nasmoVideo').is_hidden()
  assert media.locator('#nasmoVideo').get_attribute('src') is None
  assert media.locator('#nasmoClips button').count()==0
+ assert media.locator('#holeShotRows').inner_text()==''
+ assert not media.locator('#holeShotPanel').evaluate('e=>e.open')
  media.locator('[data-view=course]').click()
  media.wait_for_function("document.getElementById('courseLengthStatus').textContent.includes('18/18홀')")
  assert '3636m' in media.locator('#courseLengthTotals').inner_text()
