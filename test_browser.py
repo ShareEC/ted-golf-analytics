@@ -172,11 +172,13 @@ with sync_playwright() as p:
  tracking.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
  tracking.route('https://lobby.golfzon.com/**/details/hole-info',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}))
  tracking.route('https://ted-snapshot-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
- revision={'n':0,'partial':False}
+ revision={'n':0,'partial':False,'participation':0}
  def snapshot_response(route):
   url=route.request.url
   if '/summary' in url:
-   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7}
+   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7+revision['participation']}
+  elif '/rank/multiple-record/' in url:
+   data=[{'userNo':1,'userNickname':'테스트1','roundCount':3+revision['participation']},{'userNo':2,'userNickname':'테스트2','roundCount':2},{'userNo':3,'userNickname':'테스트3','roundCount':2}]
   elif '/rank/' in url:
    data=[{'userNo':i,'pgCode':100+i,'rank':(1 if i==2 and revision['n'] else 2 if i==1 and revision['n'] else i),'score':(-1 if i==2 and revision['n'] else 0),'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else:
@@ -190,21 +192,30 @@ with sync_playwright() as p:
  def tracking_ready():
   tracking.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  tracking_ready()
+ assert '전체 대회 합계 일치' in tracking.locator('#participationNote').inner_text()
+ assert '최다 참가상' in tracking.locator('#participationTop').inner_text()
+ tracking.locator('#rankRows [data-rank-key=roundCount]').click()
+ assert tracking.locator('#rankRows tbody tr').first.locator('td').nth(7).inner_text()=='3회'
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
  tracking.locator('#snapshotEnable').click()
  def snapshot_count():
   return tracking.evaluate("JSON.parse(localStorage.getItem('ted-golf-1340303-snapshots-v1')).history.length")
  assert snapshot_count()==1
  tracking.locator('#live').click();tracking_ready();assert snapshot_count()==1
- revision['n']=1
+ revision['participation']=1
  tracking.locator('#live').click();tracking_ready();assert snapshot_count()==2
+ assert '누적 참여 3 → 4회 (+1회 증가)' in tracking.locator('#snapshotNews').inner_text()
+ revision['n']=1
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
  assert '1타 개선' in tracking.locator('#snapshotNews').inner_text()
  tracking.locator('[data-view=personal]').click();tracking.locator('#player').select_option(label='테스트2')
  tracking.locator('#playerSnapshotPanel > summary').click()
- assert tracking.locator('#playerSnapshotRows tbody tr').count()==2
+ assert tracking.locator('#playerSnapshotRows tbody tr').count()==3
+ assert '대회 참여' in tracking.locator('#personalQuick').inner_text()
+ assert '2회' in tracking.locator('#personalQuick').inner_text()
  assert tracking.locator('#playerSnapshotChart svg').count()==1
  revision['partial']=True
- tracking.locator('#live').click();tracking_ready();assert snapshot_count()==2
+ tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
  tracking.locator('[data-view=overview]').click()
  tracking.on('dialog',lambda dialog:dialog.accept())
  tracking.locator('#snapshotClear').click()
