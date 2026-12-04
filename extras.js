@@ -239,5 +239,26 @@ function shotMapGeometry(no,shots,reference='black'){
  const segments=[];for(let i=1;i<pts.length;i++)if(pts[i-1]&&pts[i])segments.push({from:pts[i-1],to:pts[i]});
  return {points:pts.filter(Boolean),segments,expected:shots.length,valid:pts.filter(Boolean).length-1};
 }
-root.Extras={shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+
+function clubSampleSummary(data){
+ const G=root.Golf,clubs=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'],rows=data.rows.filter(r=>r.status==='ok');
+ const groups=[...clubs,null].map(club=>{
+  const a=rows.filter(r=>(clubs.includes(r.club)?r.club:null)===club);
+  const d=a.map(r=>r.carry).filter(v=>Number.isFinite(v)&&v>0);
+  return {club,count:a.length,n:d.length,mean:G.mean(d),min:d.length?Math.min(...d):null,max:d.length?Math.max(...d):null,sd:G.sd(d)};
+ });
+ return {listed:data.listed,requested:data.requested,received:rows.length,failed:data.requested-rows.length,known:rows.filter(r=>clubs.includes(r.club)).length,carryN:groups.reduce((n,g)=>n+g.n,0),groups};
+}
+function landingSummary(data){
+ const keys=['fairway','green','apron','rough','bunker','ob','penalty','drop','unknown'];
+ const classify=g=>typeof g==='string'&&/컨시드|더블파/.test(g)?'unknown':teeGround(g);
+ const rows=data.rows.filter(r=>r.status==='ok'),events=rows.flatMap(r=>r.shots.map((s,i)=>({category:classify(s.ground),phase:i===0?'first':'later'})));
+ const groups=['all','first','later'].map(phase=>{
+  const a=events.filter(e=>phase==='all'||phase===e.phase);
+  const n=a.filter(e=>e.category!=='unknown'&&e.category!=='drop').length;
+  return {phase,total:a.length,n,categories:keys.map(key=>{const count=a.filter(e=>e.category===key).length;return {key,count,rate:key==='unknown'||key==='drop'?null:root.Golf.pct(count,n)};})};
+ });
+ return {expected:data.expected,received:rows.length,groups};
+}
+root.Extras={clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
