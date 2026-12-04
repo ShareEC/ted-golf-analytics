@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),Golf=require('./metrics.js');
+let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++};
+let variant='normal',shotRequests=0,active=0,peak=0;
+const response=data=>({ok:true,json:async()=>data});
+async function fetchFixture(url,{signal}={}){
+ if(variant==='network')throw Error('private URL should not leak');
+ if(variant==='json')return {ok:true,json:async()=>{throw Error('private payload')}};
+ if(url.includes('lobby.golfzon.com')){
+  shotRequests++;active++;peak=Math.max(active,peak);await Promise.resolve();active--;
+  if(signal?.aborted)throw Error('cancelled');
+  return response([{distance:220,ground:'페어웨이',x:1},{distance:100,ground:'그린'},{distance:2,ground:'그린'},{distance:1,ground:'홀인'}]);
+ }
+ if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123'}],wtmName:'Fixture'}});
+ if(url.includes('/rank/'))return response({data:[1,2,3].map(i=>({userNo:i,pgCode:100+i,rank:variant==='badRank'&&i===2?0:i,score:0,userNickname:variant==='collision'?['A','A','A (#1)'][i-1]:'P'+i}))});
+ const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
+ return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
+}
+const load=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return loadBest')(Golf,fetchFixture);
+async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
+(async()=>{
+ let r=await load('1340303',()=>{},true);
+ eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,true);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
+ await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
+ variant='collision';r=await load('1340303',()=>{},true);eq(new Set(r.ranking.map(x=>x.name)).size,3);eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,false);
+ variant='badRank';r=await load('1340303',()=>{},true);eq(r.ranking[1].rank,null);eq(r.snapshotEligible,false);
+ variant='partial';r=await load('1340303',()=>{},true);eq(r.ranking.length,3);eq(r.dataset.rounds.length,2);eq(r.message.includes('HTTP 503 1명'),true);eq(r.snapshotEligible,false);
+ variant='mismatch';r=await load('1340303',()=>{},true);eq(r.dataset.rounds.length,2);eq(r.message.includes('순위/스코어 합계 불일치'),true);
+ variant='mixed';let observed=0;await assert.rejects(()=>load('1340303',()=>{},true,rows=>observed=rows.length),/코스 Par 배열 불일치/);checks++;eq(observed,3);
+ variant='emptyCourse';await reject(/코스 요약 구조 미확인/);
+ variant='network';await reject(/^Error: NETWORK\/CORS$/);
+ variant='json';await reject(/^Error: JSON 응답 오류$/);
+ console.log(checks+' API regression assertions passed');
+})().catch(e=>{console.error(e);process.exitCode=1});
