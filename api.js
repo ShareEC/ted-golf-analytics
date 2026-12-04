@@ -142,6 +142,18 @@ function createMediaSource(refs,wtm){
    const out=await this.detail(name,seq,signal);
    if(!out.movie)throw Error('영상 정보 미확인 또는 홀 불일치');return out;
   },
+  async holeClips(name,no,signal){
+   if(!Number.isInteger(no)||no<1||no>18)throw Error('홀 번호 오류');
+   const list=await this.list(name,signal),eligible=list.filter(x=>x.no===no),items=eligible.slice(0,8);
+   const rows=[];let cursor=0;
+   const worker=async()=>{while(cursor<items.length&&!signal?.aborted){
+    const index=cursor++,item=items[index];
+    try{const d=await this.detail(name,item.seq,signal);if(!signal?.aborted)rows.push({index,seq:item.seq,no,club:d.club,carry:d.carry,playable:!!d.movie,status:'ok'});}
+    catch(e){if(!signal?.aborted)rows.push({index,seq:item.seq,no,club:null,carry:null,playable:false,status:'error'});}
+   }};
+   await Promise.all(Array.from({length:3},worker));if(signal?.aborted)throw Error('CANCELLED');
+   return {listed:eligible.length,requested:items.length,rows:rows.sort((a,b)=>a.index-b.index)};
+  },
   async statistics(name,progress=()=>{},signal){
    const list=await this.list(name,signal),items=list.slice(0,36),rows=[];
    let cursor=0,done=0;
