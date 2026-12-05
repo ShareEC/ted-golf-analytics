@@ -178,6 +178,9 @@ with sync_playwright() as p:
   url=route.request.url
   if '/summary' in url:
    data={'ccInfo':[{'tsCode':'123'}],'wtmName':'스냅샷 테스트','joinCount':3,'roundCount':7+revision['participation']}
+  elif '/rank/distance/' in url:
+   long='/1?' in url
+   data={'courseName':'LAKE' if long else 'PINE','holeNo':6 if long else 7,'ranks':[{'userNo':1 if long else 2,'rank':1,'distance':303.9678 if long else .9279245}]}
   elif '/rank/multiple-record/' in url:
    route.fulfill(status=500,headers={'Access-Control-Allow-Origin':'*'});return
   elif '/rank/' in url:
@@ -195,6 +198,9 @@ with sync_playwright() as p:
  tracking_ready()
  assert '전체 대회 합계 일치' in tracking.locator('#participationNote').inner_text()
  assert '최다 참가상' in tracking.locator('#participationTop').inner_text()
+ assert '303.97m' in tracking.locator('#officialDistanceRanks').inner_text()
+ assert '0.93m' in tracking.locator('#officialDistanceRanks').inner_text()
+ assert tracking.locator('#officialDistanceRanks tbody tr').count()==2
  tracking.locator('#rankRows [data-rank-key=roundCount]').click()
  assert tracking.locator('#rankRows tbody tr').first.locator('td').nth(7).inner_text()=='3회'
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
@@ -214,6 +220,12 @@ with sync_playwright() as p:
  assert tracking.locator('#playerSnapshotRows tbody tr').count()==3
  assert '대회 참여' in tracking.locator('#personalQuick').inner_text()
  assert '2회' in tracking.locator('#personalQuick').inner_text()
+ assert '0.93m' in tracking.locator('#personalDistanceRows').inner_text()
+ assert '공식 순위권 외' in tracking.locator('#personalDistanceRows').inner_text()
+ tracking.locator('[data-view=course]').click()
+ assert '롱기스트' in tracking.locator('#courseTable tr[data-hole="15"]').inner_text()
+ assert '니어리스트' in tracking.locator('#courseTable tr[data-hole="7"]').inner_text()
+ tracking.locator('[data-view=personal]').click()
  assert tracking.locator('#playerSnapshotChart svg').count()==1
  revision['partial']=True
  tracking.locator('#live').click();tracking_ready();assert snapshot_count()==3
