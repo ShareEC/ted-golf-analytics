@@ -330,14 +330,16 @@ with sync_playwright() as p:
  media.route('https://media-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
  media.route('https://fairway.golfzon.com/**',tee_response)
  media.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
- media.route('https://i.gzcdn.net/images/cc/yardage/test-map.jpg',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="351" height="541"><rect width="351" height="541" fill="#7baf78"/></svg>'))
+ media.route('https://i.gzcdn.net/images/cc/yardage/test-map*.jpg',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="351" height="541"><rect width="351" height="541" fill="#7baf78"/></svg>'))
  media.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
  def media_response(route):
   url=route.request.url;media_requests.append(url)
   if '/details/hole-info' in url:
-   data={'holeInfoList':[[{'basicPar':3 if g==0 and h==5 else 4,'backTee':400+g*10+h,'ladyTee':320+h,'mapUrl':'/yardage/test-map.jpg'} for h in range(9)] for g in range(2)]}
+   data={'holeInfoList':[[{'basicPar':3 if g==0 and h==5 else 4,'backTee':400+g*10+h,'ladyTee':320+h,'mapUrl':'/yardage/test-map'+str(g*9+h+1)+'.jpg'} for h in range(9)] for g in range(2)]}
   elif '/record/1/list' in url:
    data=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'ballFlight':'SYNTHETIC_FADE','ballData':{'launchAngle':12},'userId':'PRIVATE_TEST_ID'}]
+  elif '/101/course/test-uid-1/record/3/list' in url:
+   data=[{'distance':175,'ground':'그린','x':6170,'y':6000,'teeX':6000,'teeY':6000}]
   elif '/nasmo/tournament/' in url:
    data=[{'holeNo':1,'nasmoSeq':123,'tournamentNasmoSeq':123},{'holeNo':2,'nasmoSeq':124}]
   elif url.endswith('/nasmo/123'):
@@ -356,8 +358,6 @@ with sync_playwright() as p:
  media.locator('#scorecard [data-shot-hole="1"]').click()
  assert media.locator('#holeShotPanel').evaluate('e=>e.open')
  assert 'Par 4' in media.locator('#holeShotSummary').inner_text()
- assert media_requests==[]
- media.locator('#holeShotLoad').click()
  media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  assert '230.0m' in media.locator('#holeShotRows').inner_text()
  assert '개수 불일치' in media.locator('#holeShotRows').inner_text()
@@ -371,17 +371,33 @@ with sync_playwright() as p:
  assert media.locator('#holeMapBody .map-point circle').first.get_attribute('cx')=='196.20'
  assert media.locator('#holeMapBody .map-point.muted,#holeMapBody .map-segment.muted').count()==0
  assert len(media_requests)==2
- media.locator('#holeShotLoad').click()
- media.wait_for_function("!document.getElementById('holeShotLoad').disabled")
+ assert media.locator('#holeShotLoad').is_hidden()
+ assert media.locator('#holeMapBody img').get_attribute('src').endswith('test-map1.jpg')
+ media.locator('#scorecard [data-shot-hole="1"]').click()
  assert len(media_requests)==2
  media.locator('#holeShotSelect').select_option('7')
  assert media.locator('#holeShotLoad').is_disabled()
  assert '특수 측정' in media.locator('#holeShotStatus').inner_text()
  assert media.locator('#holeShotRows').inner_text()==''
  media.locator('#holeShotSelect').select_option('2')
- media.locator('#holeShotLoad').click()
  media.wait_for_function("document.getElementById('holeShotStatus').textContent.includes('HTTP 404')")
  assert len(media_requests)==3
+ assert media.locator('#holeShotLoad').is_visible()
+ assert media.locator('#holeMapPanel').is_hidden()
+ media.locator('#holeShotSelect').select_option('3')
+ media.wait_for_function("document.querySelector('#holeMapBody img')?.src.endsWith('test-map3.jpg') && document.querySelector('#holeMapBody img')?.naturalWidth===351")
+ assert '175.0m' in media.locator('#holeShotRows').inner_text()
+ assert media.locator('#holeShotLoad').is_hidden()
+ assert len(media_requests)==4
+ media.locator('#holeShotSelect').select_option('1')
+ media.wait_for_function("document.querySelector('#holeMapBody img')?.src.endsWith('test-map1.jpg')")
+ assert '230.0m' in media.locator('#holeShotRows').inner_text()
+ assert len(media_requests)==4
+ # Multiple changes within the same event turn must not display a stale response.
+ media.evaluate("""()=>{const e=document.getElementById('holeShotSelect');for(const n of ['2','3','1']){e.value=n;e.dispatchEvent(new Event('change',{bubbles:true}));}}""")
+ media.wait_for_function("document.querySelector('#holeMapBody img')?.src.endsWith('test-map1.jpg') && document.getElementById('holeShotRows').textContent.includes('230.0m')")
+ assert media.locator('#holeShotSelect').input_value()=='1'
+ assert media.locator('#holeShotLoad').is_hidden()
  media_requests.clear()
  media.locator('#nasmoLoad').click()
  media.wait_for_function("document.querySelectorAll('#nasmoClips button').length===2")
@@ -404,8 +420,7 @@ with sync_playwright() as p:
  assert '400m' in media.locator('#courseTable tr[data-hole="1"]').inner_text()
  assert len(media_requests)==2
  media.locator('[data-view=personal]').click()
- media.locator('#scorecard [data-shot-hole="1"]').click()
- media.locator('#holeShotLoad').click()
+ media.locator('#holeShotPanel > summary').click()
  media.wait_for_function("document.querySelector('#holeMapBody img')?.naturalWidth===351")
  assert media.locator('#holeMapBody img').is_visible()
  assert media.locator('#holeMapBody .map-point').count()==2
