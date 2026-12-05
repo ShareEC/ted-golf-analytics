@@ -5,7 +5,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="#0d3b2b" name="theme-color"/>
-<title>TED Golf Analytics v1.0.0-rc.4</title>
+<title>TED Golf Analytics v1.0.0-rc.5</title>
 <style>
 /* ============================================================
    TED Golf Analytics: "yardage book" theme
@@ -608,6 +608,8 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 #radar .radar-missing-bar small:last-child{color:var(--muted)}
 #radar .radar-note{font-size:11px;text-align:center;margin:0 0 10px}
 
+
+.distance-ranks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.distance-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px}.distance-card td:nth-child(2){overflow-wrap:anywhere}.distance-card td:last-child{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.distance-hole-tag{display:block;font-size:10px;font-weight:600;color:var(--muted)}#personalDistancePanel,#officialDistancePanel,#courseDistancePanel{margin-top:16px}#personalDistanceRows,#courseDistanceRows{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:560px){.distance-ranks{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -626,7 +628,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <p class="event">TED Championships 2026 / Analytics Lab</p>
 <h1>TED Golf Analytics</h1>
 <p class="lede">내 기록을 발견하고, 라이벌과 비교하며 개인 경기력을 높이는 대회 분석.</p>
-<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v1.0.0-rc.4 비공식 분석</span></div>
+<div class="masthead-links"><a href="https://mumbleberry1.github.io/ted-championships-2026/" rel="noopener noreferrer" target="_blank">기존 대회 현황판 ↗</a><span class="version">v1.0.0-rc.5 비공식 분석</span></div>
 </div>
 <svg aria-hidden="true" class="holemap" focusable="false" viewBox="0 0 520 330">
 <defs>
@@ -687,7 +689,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <p class="small" id="rankNote"></p>
 <div class="analysis-filters"><label class="searchlabel">참가자 검색 <input id="rankSearch" placeholder="닉네임으로 검색" type="search"/></label><label>정렬 <select id="rankSort"><option value="rank">대회 순위</option><option value="name">참가자 이름</option><option value="score">상대타수</option><option value="avgDistance">평균 비거리</option><option value="fir">FIR</option><option value="gir">GIR</option><option value="putts">퍼트 수</option><option value="roundCount" hidden disabled>참여 횟수</option></select></label><label>방향 <select id="rankDirection"><option value="asc">오름차순 ▲</option><option value="desc">내림차순 ▼</option></select></label><button id="rankReset" type="button">순위순 초기화</button></div><p class="small">표의 열 제목을 클릭하면 해당 항목으로 정렬되며, 다시 클릭하면 방향이 바뀝니다. 공식 순위는 유지되고 누락 값은 항상 마지막에 표시됩니다.</p>
 <div class="tablewrap" id="rankRows"></div>
-<section id="participationSummary" hidden><h3>대회 참여 현황</h3><div class="grid" id="participationKpis"></div><p id="participationNote" class="small"></p><div id="participationTop"></div></section>
+<section id="participationSummary" hidden><h3>대회 참여 현황</h3><div class="grid" id="participationKpis"></div><p id="participationNote" class="small"></p><div id="participationTop"></div></section><section id="officialDistancePanel" hidden><h3>공식 롱기 · 니어 순위</h3><p class="small">골프존 지정 측정 홀의 공식 순위입니다. 대표 라운드 최대 비거리와 구분하며 API 반환 순위만 표시합니다.</p><div id="officialDistanceRanks" class="distance-ranks"></div></section>
 </section>
 <div hidden="" id="views">
 <div class="view" data-page="overview" id="view-overview">
@@ -698,7 +700,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <details class="panel detail-panel" id="competitionPanel"><summary><span class="detail-title">대회 기록 브리핑</span><span class="detail-hint">Par별 챔피언</span></summary><div class="detail-body"><div class="grid" id="parChampions"></div><div class="news" id="news"></div></div></details>
 </div>
 <div class="view" data-page="personal" hidden="" id="view-personal">
-<section class="panel" id="personalQuickPanel"><div class="sectionhead"><div><p class="eyebrow small">PLAYER OVERVIEW</p><div class="personal-identity"><div id="personalAvatar"></div><h2 id="personalQuickName">선택 선수</h2></div><p class="small" id="personalQuickDate"></p></div></div><div class="grid" id="personalQuick"></div></section>
+<section class="panel" id="personalQuickPanel"><div class="sectionhead"><div><p class="eyebrow small">PLAYER OVERVIEW</p><div class="personal-identity"><div id="personalAvatar"></div><h2 id="personalQuickName">선택 선수</h2></div><p class="small" id="personalQuickDate"></p></div></div><div class="grid" id="personalQuick"></div><div id="personalDistancePanel" hidden><h3>공식 롱기 · 니어 기록</h3><div class="grid" id="personalDistanceRows"></div><p class="small">공식 반환 목록에 없는 선수의 거리나 순위를 추정하지 않습니다.</p></div></section>
 <details class="panel detail-panel" id="reportPanel" open><summary><span class="detail-title">개인 종합 리포트</span><span class="detail-hint">강점 · 개선 전략 · 인쇄</span></summary><div class="detail-body"><div class="controls report-actions"><button type="button" id="reportLoad" class="primary" disabled>세 영역 샷 통합 조회</button><button type="button" id="reportPrint">리포트 인쇄 / PDF 저장</button></div><p class="small" id="reportStatus" role="status" aria-live="polite"></p><div id="reportBody"></div></div></details>
 <details class="panel detail-panel" id="playerSnapshotPanel" hidden><summary><span class="detail-title">나의 기록 변화</span><span class="detail-hint">저장된 관측값</span></summary><div class="detail-body"><p class="small" id="playerSnapshotNote"></p><div id="playerSnapshotChart"></div><div class="tablewrap" id="playerSnapshotRows"></div></div></details>
 <details class="panel detail-panel" id="schemaPanel" hidden><summary><span class="detail-title">개발 도구 · 구질 API 필드 확인</span><span class="detail-hint">응답 구조만 확인</span></summary><div class="detail-body"><p class="small">선택 선수의 대표 라운드에서 지정한 홀의 샷 목록과 나스모 목록, 해당 홀 첫 영상의 상세 응답 구조를 조회합니다. 실제 값, 닉네임, 식별번호 값, 영상 URL, 원본 좌표는 결과에 넣지 않습니다. 정해진 구조의 필드 이름과 자료형·관측 횟수만 표시하며, 구질 관련 이름 후보는 의미나 단위가 검증된 항목이 아닙니다. 특수 측정 7·15홀은 제외합니다.</p><div class="controls"><label>홀 <select id="schemaHole"><option value="1">1H</option><option value="2">2H</option><option value="3">3H</option><option value="4">4H</option><option value="5">5H</option><option value="6">6H</option><option value="8">8H</option><option value="9">9H</option><option value="10">10H</option><option value="11">11H</option><option value="12">12H</option><option value="13">13H</option><option value="14">14H</option><option value="16">16H</option><option value="17">17H</option><option value="18">18H</option></select></label><button id="schemaLoad" type="button" disabled>API 필드 확인</button><button id="schemaCopy" type="button" disabled>결과 복사</button></div><p class="small" id="schemaStatus" role="status" aria-live="polite"></p><textarea id="schemaOutput" readonly rows="12" aria-label="API 필드 구조 결과" spellcheck="false"></textarea><p class="small">필드 구조는 관측 표본에 한정됩니다. 민감한 이름이 포함되지 않았는지 확인한 후 결과를 공유하세요. 브라우저 메모리 외에는 저장하지 않습니다.</p></div></details>
@@ -724,7 +726,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 </div>
 <div class="view" data-page="course" hidden="" id="view-course">
 <section class="panel" id="coursePanel"><h2>코스 공략 노트</h2><div class="sectionhead course-length-head"><h3>코스 전장 · PINE / LAKE</h3><button id="courseLengthLoad" type="button" disabled>코스 길이 다시 조회</button></div><p class="small" id="courseLengthStatus" role="status" aria-live="polite"></p><div id="courseLengthTotals"></div><p class="small">원본 코스 API의 블랙(backTee)·레드(ladyTee) 제원입니다. 1~9H PINE, 10~18H LAKE 기준이며 실제 대회 티 위치, 화이트 티 길이, 게임 내 보정 거리는 확인되지 않았습니다. 누락된 길이는 합계에 임의로 포함하지 않습니다.</p>
-<div class="course-layout"><div class="course-main"><div class="grid" id="courseKpi"></div><p class="small">홀별 평균 오버파. 0(파)을 기준선으로 위는 오버파, 아래(▼)는 언더파이며 주황 막대는 가장 어려운 홀입니다.</p><div class="holebars" id="holebars"></div></div><div class="course-detail"><div class="analysis-filters"><label>홀 정렬 <select id="courseSort"><option value="hole">홀 번호 (1~18)</option><option value="difficulty">난이도 높은 순</option><option value="birdie">버디율 높은 순</option></select></label></div><div class="tablewrap" id="courseTable"></div><p class="small">난이도 순위는 평균 오버파 기준이며 동률은 공동 순위입니다.</p></div></div>
+<section id="courseDistancePanel" hidden><h3>대회 지정 측정 홀</h3><div class="grid" id="courseDistanceRows"></div></section><div class="course-layout"><div class="course-main"><div class="grid" id="courseKpi"></div><p class="small">홀별 평균 오버파. 0(파)을 기준선으로 위는 오버파, 아래(▼)는 언더파이며 주황 막대는 가장 어려운 홀입니다.</p><div class="holebars" id="holebars"></div></div><div class="course-detail"><div class="analysis-filters"><label>홀 정렬 <select id="courseSort"><option value="hole">홀 번호 (1~18)</option><option value="difficulty">난이도 높은 순</option><option value="birdie">버디율 높은 순</option></select></label></div><div class="tablewrap" id="courseTable"></div><p class="small">난이도 순위는 평균 오버파 기준이며 동률은 공동 순위입니다.</p></div></div>
 </section>
 <section class="panel" id="holeRankPanel"><div class="sectionhead"><h2>홀별 개인 랭킹</h2><label class="award-filter">홀 선택 <select id="holeRankSelect"><option value="1">1H</option><option value="2">2H</option><option value="3">3H</option><option value="4">4H</option><option value="5">5H</option><option value="6">6H</option><option value="7">7H</option><option value="8">8H</option><option value="9">9H</option><option value="10">10H</option><option value="11">11H</option><option value="12">12H</option><option value="13">13H</option><option value="14">14H</option><option value="15">15H</option><option value="16">16H</option><option value="17">17H</option><option value="18">18H</option></select></label></div><p class="small" id="holeRankNote"></p><div class="tablewrap" id="holeRankRows"></div><p class="small">홀 상대타수가 낮은 순으로 정렬하며 동일 성적은 공동 순위입니다. 선택 선수 행을 강조합니다. 퍼트는 참고 지표입니다.</p></section>
 <details class="panel detail-panel" id="heatPanel"><summary><span class="detail-title">참가자별 홀 성적 Heatmap</span><span class="detail-hint">18홀 성적 비교</span></summary><div class="detail-body"><div class="sectionhead"><div><p class="small">해당 홀 전체 표본 평균 대비 차이 (음수 우수, 자기 포함)</p></div><div aria-hidden="true" class="heat-legend"><span>평균보다 좋음</span><i></i><span>나쁨</span></div></div><div class="tablewrap" id="heat"></div></div></details>
@@ -734,7 +736,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 스코어−퍼트로 추정한 GIR 비율이 공식 집계와 일치(±1%p)할 때에만 스크램블링·버디전환 근사값을 제공합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 선택한 닉네임과 메뉴는 현재 브라우저 탭의 sessionStorage에만 보존하며 조회된 기록 전체는 저장하지 않습니다. 별도로 기록 추적을 시작한 경우에만 이 브라우저의 localStorage에 표시 닉네임·순위·대표타수·타이틀을 최대 30회 저장합니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
 </div>
 </div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.4 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.5 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
 <div id="printReport" aria-hidden="true"></div>
 <script src="metrics.js"></script><script src="api.js"></script><script src="fun.js"></script><script src="extras.js"></script><script src="extra-ui.js"></script><script src="competition.js"></script><script src="competition-ui.js"></script><script src="dashboard.js"></script><script src="app.js"></script>
