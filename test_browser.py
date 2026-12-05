@@ -339,7 +339,7 @@ with sync_playwright() as p:
   elif '/record/1/list' in url:
    data=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'ballFlight':'SYNTHETIC_FADE','ballData':{'launchAngle':12},'userId':'PRIVATE_TEST_ID'}]
   elif '/101/course/test-uid-1/record/3/list' in url:
-   data=[{'distance':175,'ground':'그린','x':6170,'y':6000,'teeX':6000,'teeY':6000}]
+   data=[{'distance':175,'ground':'그린','x':6100,'y':6000,'teeX':6000,'teeY':6000}]
   elif '/nasmo/tournament/' in url:
    data=[{'holeNo':1,'nasmoSeq':123,'tournamentNasmoSeq':123},{'holeNo':2,'nasmoSeq':124}]
   elif url.endswith('/nasmo/123'):
@@ -371,23 +371,24 @@ with sync_playwright() as p:
  assert media.locator('#holeMapBody .map-point circle').first.get_attribute('cx')=='196.20'
  assert media.locator('#holeMapBody .map-point.muted,#holeMapBody .map-segment.muted').count()==0
  assert len(media_requests)==2
- assert media.locator('#holeShotLoad').is_hidden()
+ assert media.locator('#holeShotLoad').count()==0
  assert media.locator('#holeMapBody img').get_attribute('src').endswith('test-map1.jpg')
  media.locator('#scorecard [data-shot-hole="1"]').click()
  assert len(media_requests)==2
  media.locator('#holeShotSelect').select_option('7')
- assert media.locator('#holeShotLoad').is_disabled()
+ assert media.locator('#holeShotLoad').count()==0
  assert '특수 측정' in media.locator('#holeShotStatus').inner_text()
  assert media.locator('#holeShotRows').inner_text()==''
  media.locator('#holeShotSelect').select_option('2')
  media.wait_for_function("document.getElementById('holeShotStatus').textContent.includes('HTTP 404')")
  assert len(media_requests)==3
- assert media.locator('#holeShotLoad').is_visible()
+ assert media.locator('#holeShotLoad').count()==0
  assert media.locator('#holeMapPanel').is_hidden()
  media.locator('#holeShotSelect').select_option('3')
  media.wait_for_function("document.querySelector('#holeMapBody img')?.src.endsWith('test-map3.jpg') && document.querySelector('#holeMapBody img')?.naturalWidth===351")
  assert '175.0m' in media.locator('#holeShotRows').inner_text()
- assert media.locator('#holeShotLoad').is_hidden()
+ assert media.locator('#holeMapBody .map-point').count()==2
+ assert media.locator('#holeShotLoad').count()==0
  assert len(media_requests)==4
  media.locator('#holeShotSelect').select_option('1')
  media.wait_for_function("document.querySelector('#holeMapBody img')?.src.endsWith('test-map1.jpg')")
@@ -397,7 +398,7 @@ with sync_playwright() as p:
  media.evaluate("""()=>{const e=document.getElementById('holeShotSelect');for(const n of ['2','3','1']){e.value=n;e.dispatchEvent(new Event('change',{bubbles:true}));}}""")
  media.wait_for_function("document.querySelector('#holeMapBody img')?.src.endsWith('test-map1.jpg') && document.getElementById('holeShotRows').textContent.includes('230.0m')")
  assert media.locator('#holeShotSelect').input_value()=='1'
- assert media.locator('#holeShotLoad').is_hidden()
+ assert media.locator('#holeShotLoad').count()==0
  media_requests.clear()
  media.locator('#nasmoLoad').click()
  media.wait_for_function("document.querySelectorAll('#nasmoClips button').length===2")
