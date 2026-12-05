@@ -1,0 +1,35 @@
+name: Official distance rank diagnostic
+on:
+  push:
+    branches: ['diagnostics/distance-rank']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify official distance ranks without logging names or identifiers
+        run: |
+          node <<'NODE'
+          const base='https://fairway.golfzon.com/v1/tournament/';
+          const get=async path=>{const r=await fetch(base+path,{signal:AbortSignal.timeout(12000),redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);return (await r.json()).data;};
+          const num=v=>(typeof v==='number'||typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v))&&Number.isFinite(Number(v))?Number(v):null;
+          const log=x=>console.log('DISTANCE_PROBE '+JSON.stringify(x));
+          (async()=>{
+            const s=await get('info/1340303/summary'),ts=String(s.ccInfo[0].tsCode);
+            const stroke=await get('rank/stroke/course/'+encodeURIComponent(ts)+'?'+new URLSearchParams({page:'1',rows:'100',orderType:'1',grade:'',gender:'',tsCode:ts}));
+            const ids=new Set(stroke.map(r=>String(r.userNo))),names=new Map();
+            for(const r of stroke){const n=r.userNickname;names.set(n,(names.get(n)||0)+1);}
+            for(const type of [1,2]){
+              try{
+                const d=await get('rank/distance/'+encodeURIComponent(ts)+'/'+type+'?'+new URLSearchParams({tsCode:ts,type:String(type)}));
+                const rows=d?.ranks;
+                if(!Array.isArray(rows)){log({type,shape:typeof d,keys:Object.keys(d||{}),valid:false});continue;}
+                const valid=rows.filter(r=>Number.isInteger(num(r.rank))&&num(r.rank)>0&&num(r.distance)!==null&&num(r.distance)>=0);
+                const matched=rows.filter(r=>r.userNo!=null?ids.has(String(r.userNo)):names.get(r.userNickname)===1);
+                log({type,keys:Object.keys(d),holeNo:d.holeNo,courseName:d.courseName,rows:rows.length,fields:[...new Set(rows.flatMap(r=>Object.keys(r)))],valid:valid.length,matched:matched.length,distances:valid.slice(0,5).map(r=>({rank:num(r.rank),distance:num(r.distance),tieCount:num(r.tieCount)})),monotonic:valid.every((r,i)=>!i||num(r.rank)>=num(valid[i-1].rank)&&(type===1?num(r.distance)<=num(valid[i-1].distance):num(r.distance)>=num(valid[i-1].distance)))});
+              }catch(e){log({type,error:e.message.startsWith('HTTP ')?e.message:e.name,code:e.cause?.code});}
+            }
+          })().catch(e=>log({error:e.name,code:e.cause?.code}));
+          NODE
