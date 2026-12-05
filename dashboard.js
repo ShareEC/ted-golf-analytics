@@ -234,10 +234,6 @@ function renderHoleDetail(){
  const unsupported=[7,15].includes(h.no),available=ds?.kind==='best'&&source?.available(p.player)&&!unsupported;
  $('holeShotSelect').value=String(h.no);
  $('holeShotSummary').innerHTML='<div class="grid">'+kpi('선택 홀',h.no+'H','Par '+h.par)+kpi('상대타수',sign(h.score),'총 '+(h.par+h.score)+'타')+kpi('퍼트',h.putts+'타')+kpi('비퍼트 산술값',(h.par+h.score-h.putts)+'타','페널티 포함 가능')+'</div>';
- const retry=available&&v.attempted&&!holeDetailAbort&&(!v.result||v.result.status!=='ok');
- $('holeShotLoad').hidden=!retry;
- $('holeShotLoad').disabled=!retry||holeOtherBusy();
- $('holeShotLoad').textContent='조회 재시도';
  $('holeShotStatus').textContent=v.message||(unsupported?'특수 측정 7·15홀: 스코어카드만 표시합니다.':!available?'이 기록의 실제 샷 조회 정보가 없습니다.':v.autoPending?'다른 상세 조회 완료 후 자동 조회합니다.':'홀 선택 시 샷 목록과 지도를 자동 조회합니다.');
  for(const b of $('scorecard').querySelectorAll('[data-shot-hole]'))b.setAttribute('aria-pressed',String(Number(b.dataset.shotHole)===h.no&&$('holeShotPanel').open));
  const r=v.result;
@@ -261,12 +257,13 @@ function maybeLoadSelectedHole(){
 function onHolePanelToggle(){
  if(activeView!=='personal')return;
  if($('holeShotPanel').open){renderHoleDetail();requestSelectedHole();renderShotPanels();}
- else if(holeDetailView){const v=holeDetailView;v.autoPending=false;if(holeDetailAbort){holeDetailAbort.abort();holeDetailAbort=null;v.attempted=false;v.message='';}renderShotPanels();}
+ else if(holeDetailView){const v=holeDetailView;v.autoPending=false;if(holeDetailAbort){holeDetailAbort.abort();holeDetailAbort=null;}if(v.result?.status!=='ok'){v.attempted=false;v.message='';}renderShotPanels();}
 }
 function chooseShotHole(no,scroll=false){
  if(!Number.isInteger(no)||no<1||no>18)return;
  renderHoleDetail();const v=holeDetailView;if(!v)return;
  if(v.no!==no){holeDetailAbort?.abort();holeDetailAbort=null;v.no=no;v.result=null;v.message='';v.mapTee='black';v.autoPending=false;v.attempted=false;resetHoleVideos();}
+ if(!holeDetailAbort&&v.result?.status!=='ok'){v.attempted=false;v.message='';}
  $('holeShotPanel').open=true;requestSelectedHole();renderShotPanels();
  if(scroll)$('holeShotPanel').scrollIntoView({block:'start'});
 }
@@ -277,8 +274,8 @@ async function loadSelectedHole(){
  const current=()=>holeDetailView===v&&teeSource===source&&v.no===no&&!ctrl.signal.aborted;
  try{
   const r=await source.loadHole(p.player,no,ctrl.signal);
-  if(current()){v.result=r;v.message=r.status==='ok'?'샷 목록 수신 완료 · 실제 타순과 구분하여 확인하세요.':r.status==='empty'?'이 홀에 조회된 샷 목록이 없습니다.':'샷 조회 실패 · '+r.reason;}
- }catch(e){if(current())v.message='샷 조회 실패 · 응답 또는 네트워크 오류';}
+  if(current()){v.result=r;v.message=r.status==='ok'?'샷 목록 수신 완료 · 실제 타순과 구분하여 확인하세요.':r.status==='empty'?'이 홀에 조회된 샷 목록이 없습니다. 다른 홀을 선택하거나 스코어카드에서 다시 선택하세요.':'샷 조회 실패 · '+r.reason+' · 홀을 다시 선택하세요.';}
+ }catch(e){if(current())v.message='샷 조회 실패 · 응답 또는 네트워크 오류 · 홀을 다시 선택하세요.';}
  finally{if(current()){holeDetailAbort=null;if(v.result?.status==='ok'&&!courseLengths&&!lengthAbort)loadCourseLengths();renderShotPanels();}}
 }
 
@@ -589,4 +586,4 @@ function updateSelection(){
 function dashboardData(){for(const id of ['toolbar','selectionBar','viewNav','views'])$(id).hidden=false;$('mode').dataset.kind=ds.kind;$('status').dataset.state='success';$('rankSearch').value='';showRank(ms.map(m=>({name:m.player,rank:m.officialRank??1+ms.filter(x=>x.total<m.total).length,score:m.total})).sort((a,b)=>a.rank-b.rank),ds.kind==='demo'?'가상 데이터 · 공식 순위 아님':ds.kind==='history'?'제공 이력의 최신 라운드 · 표본 순위':'분석 가능 대표 라운드 · 공식 순위가 없으면 표본 순위');updateSelection();switchView(activeView,false);}
 function startLive(){participationMeta=null;officialDistanceRanks=null;renderDistanceEvents();savePreference();resetMedia();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
 function rankReceived(rows,meta){participationMeta=meta.participation??null;officialDistanceRanks=meta.distanceRanks??null;$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명 / ${meta.roundCount??'미확인'}라운드` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
-function initDashboard(){$('holeNasmoLoad').onclick=loadHoleVideos;$('holeNasmoVideo').addEventListener('play',()=>$('nasmoVideo').pause());$('nasmoVideo').addEventListener('play',()=>$('holeNasmoVideo').pause());$('holeNasmoVideo').addEventListener('error',()=>{if(!$('holeNasmoVideo').hidden&&holeVideoView)$('holeNasmoStatus').textContent='영상 재생 실패 · 원본 영상 접근 확인 필요';});$('clubSampleLoad').onclick=()=>loadSampleAnalysis('club');$('landingSampleLoad').onclick=()=>loadSampleAnalysis('landing');$('holeMapTee').onchange=()=>{if(holeDetailView){holeDetailView.mapTee=$('holeMapTee').value;renderHoleMap();}};$('holeShotSelect').onchange=()=>chooseShotHole(Number($('holeShotSelect').value));$('holeShotLoad').onclick=loadSelectedHole;$('holeShotPanel').addEventListener('toggle',onHolePanelToggle);$('scorecard').addEventListener('click',e=>{const b=e.target.closest('[data-shot-hole]');if(b)chooseShotHole(Number(b.dataset.shotHole),true);});initSchema();initSnapshots();$('nasmoLoad').onclick=loadNasmoList;$('courseLengthLoad').onclick=()=>{courseLengths=null;course();loadCourseLengths()};$('nasmoVideo').addEventListener('error',()=>{if(!$('nasmoVideo').hidden&&mediaView){mediaView.message='영상 재생 실패 · 원본 영상 접근 또는 형식 확인 필요';$('nasmoStatus').textContent=mediaView.message;}});$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
+function initDashboard(){$('holeNasmoLoad').onclick=loadHoleVideos;$('holeNasmoVideo').addEventListener('play',()=>$('nasmoVideo').pause());$('nasmoVideo').addEventListener('play',()=>$('holeNasmoVideo').pause());$('holeNasmoVideo').addEventListener('error',()=>{if(!$('holeNasmoVideo').hidden&&holeVideoView)$('holeNasmoStatus').textContent='영상 재생 실패 · 원본 영상 접근 확인 필요';});$('clubSampleLoad').onclick=()=>loadSampleAnalysis('club');$('landingSampleLoad').onclick=()=>loadSampleAnalysis('landing');$('holeMapTee').onchange=()=>{if(holeDetailView){holeDetailView.mapTee=$('holeMapTee').value;renderHoleMap();}};$('holeShotSelect').onchange=()=>chooseShotHole(Number($('holeShotSelect').value));$('holeShotPanel').addEventListener('toggle',onHolePanelToggle);$('scorecard').addEventListener('click',e=>{const b=e.target.closest('[data-shot-hole]');if(b)chooseShotHole(Number(b.dataset.shotHole),true);});initSchema();initSnapshots();$('nasmoLoad').onclick=loadNasmoList;$('courseLengthLoad').onclick=()=>{courseLengths=null;course();loadCourseLengths()};$('nasmoVideo').addEventListener('error',()=>{if(!$('nasmoVideo').hidden&&mediaView){mediaView.message='영상 재생 실패 · 원본 영상 접근 또는 형식 확인 필요';$('nasmoStatus').textContent=mediaView.message;}});$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
