@@ -13,6 +13,7 @@ async function fetchFixture(url,{signal}={}){
  }
  if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123'}],wtmName:'Fixture',joinCount:3,roundCount:6}});
  if(url.includes('/rank/multiple-record/')){awardRequests++;throw Error('obsolete endpoint');}
+ if(url.includes('/rank/stroke/')&&new URL(url).searchParams.get('page')!=='1')return response({data:[]});
  if(url.includes('/rank/'))return response({data:[1,2,3].map(i=>({userNo:i,pgCode:100+i,rank:variant==='badRank'&&i===2?0:i,score:0,roundCount:variant==='missingCount'&&i===2?null:i,userNickname:variant==='collision'?['A','A','A (#1)'][i-1]:'P'+i}))});
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
@@ -38,8 +39,9 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
    let calls=0;
    const rows=Array.from({length:n},(_,i)=>({userNo:i+1,pgCode:i+100}));
    const fetchPage=async path=>{calls++;const p=Number(new URLSearchParams(path.split('?')[1]).get('page'));return {data:rows.slice((p-1)*size,p*size)};};
-   eq((await collectStrokeRanks('123',{ccInfo:[{}],joinCount:n},fetchPage)).length,n);
-   eq(calls,Math.ceil(n/size));
+   const result=await collectStrokeRanks('123',{ccInfo:[{}],joinCount:n},fetchPage);
+   eq(result.rows.length,n);eq(result.complete,true);eq(result.termination,'empty');
+   eq(calls,Math.ceil(n/size)+1);
   }
  }
  const one={userNo:1,pgCode:1};
@@ -48,7 +50,14 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  let pageCalls=0;
  await assert.rejects(()=>collectStrokeRanks('123',{ccInfo:[{}],joinCount:2},async()=>({data:pageCalls++===0?[one]:[]})),/인원 불일치/);checks++;
  pageCalls=0;
- eq((await collectStrokeRanks('123',{},async()=>({data:pageCalls++===0?[one]:[]}))).length,1);
+ eq((await collectStrokeRanks('123',{},async()=>({data:pageCalls++===0?[one]:[]}))).rows.length,1);
+ const extraRows=Array.from({length:51},(_,i)=>({userNo:i+1,pgCode:i+100}));
+ const under=await collectStrokeRanks('123',{ccInfo:[{}],joinCount:50},async path=>{const p=Number(new URLSearchParams(path.split('?')[1]).get('page'));return {data:extraRows.slice((p-1)*50,p*50)};});
+ eq(under.rows.length,51);eq(under.pages,3);eq(under.complete,true);eq(under.expected,50);
+ const repeat=await collectStrokeRanks('123',{ccInfo:[{}],joinCount:1},async()=>({data:[one]}));
+ eq(repeat.rows.length,1);eq(repeat.complete,false);eq(repeat.termination,'repeat');
+ let probeCalls=0;const probe=await collectStrokeRanks('123',{ccInfo:[{}],joinCount:1},async()=>{if(probeCalls++)throw Error('HTTP 404');return {data:[one]};});
+ eq(probe.rows.length,1);eq(probe.complete,false);eq(probe.termination,'probe-error');
  // Cross-feature shared queue: occupied slots, queued cancellation, failure recovery.
  let started=0,release=[];
  const block=()=>{started++;return new Promise(resolve=>release.push(resolve))};
