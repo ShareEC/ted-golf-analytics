@@ -145,8 +145,8 @@ with sync_playwright() as p:
  def respond(route):
   url=route.request.url
   if '/summary' in url: data={'ccInfo':[{'tsCode':'123'}],'wtmName':'테스트','joinCount':3,'roundCount':7}
-   elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
-   elif '/rank/' in url: data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
+  elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
+  elif '/rank/' in url: data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else: data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':0,'puttingCount':2} for i in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
  page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',respond)
@@ -186,8 +186,8 @@ with sync_playwright() as p:
    data={'courseName':'LAKE' if long else 'PINE','holeNo':6 if long else 7,'ranks':[{'userNo':1 if long else 2,'rank':1,'distance':303.9678 if long else .9279245}]}
   elif '/rank/multiple-record/' in url:
    route.fulfill(status=500,headers={'Access-Control-Allow-Origin':'*'});return
-   elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
-   elif '/rank/' in url:
+  elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
+  elif '/rank/' in url:
    data=[{'userNo':i,'pgCode':100+i,'rank':(1 if i==2 and revision['n'] else 2 if i==1 and revision['n'] else i),'score':(-1 if i==2 and revision['n'] else 0),'roundCount':None if revision['missingCount'] and i==2 else (3+revision['participation'] if i==1 else 2),'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else:
    if revision['partial'] and '/103/3' in url:
@@ -255,8 +255,8 @@ with sync_playwright() as p:
   url=route.request.url
   if '/summary' in url:
    data={'ccInfo':[{'tsCode':'123'}],'wtmName':'티샷 테스트','joinCount':3,'roundCount':3}
-   elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
-   elif '/rank/' in url:
+  elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
+  elif '/rank/' in url:
    data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else:
    i=int(url.split('/')[-1])
