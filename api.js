@@ -264,9 +264,34 @@ async function loadDistanceRanks(ts,all,names){
  }));
 }
 
-async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');const s=(await request('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0]?.tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode), all=[], keys=new Set();let exhausted=false;
- for(let page=1;page<=10;page++){const q=new URLSearchParams({page:String(page),rows:'100',orderType:'1',grade:'',gender:'',tsCode:ts});const data=(await request('rank/stroke/course/'+encodeURIComponent(ts)+'?'+q)).data;if(!Array.isArray(data))throw Error('순위 응답 형식 변경');for(const p of data){if(p.userNo==null||p.pgCode==null)throw Error('라운드 키 없음');const k=String(p.userNo);if(keys.has(k))throw Error('페이지 중복 또는 베스트 순위 구조 불일치');keys.add(k);all.push(p)}if(data.length<100){exhausted=true;break}}
- if(!exhausted)throw Error('페이지 제한 도달: 전체 조회 불확실');if(!all.length)throw Error('조회 가능한 참가자 없음');if(all.length>100)throw Error('MVP 호출량 상한 100명 초과');
+// Request conservative page sizes; a short nonempty page is not proof of exhaustion.
+const MAX_RANK_PLAYERS=500, RANK_PAGE_SIZE=50, MAX_RANK_PAGES=501;
+async function collectStrokeRanks(ts,summary,fetchPage=request){
+ const all=[],keys=new Set();
+ const n=Number(summary?.joinCount);
+ const expected=summary?.ccInfo?.length===1&&Number.isSafeInteger(n)&&n>0?n:null;
+ if(expected!==null&&expected>MAX_RANK_PLAYERS)throw Error('참가자 처리 상한 '+MAX_RANK_PLAYERS+'명 초과');
+ let exhausted=false;
+ for(let page=1;page<=MAX_RANK_PAGES;page++){
+  const q=new URLSearchParams({page:String(page),rows:String(RANK_PAGE_SIZE),orderType:'1',grade:'',gender:'',tsCode:ts});
+  const data=(await fetchPage('rank/stroke/course/'+encodeURIComponent(ts)+'?'+q)).data;
+  if(!Array.isArray(data))throw Error('순위 응답 형식 변경');
+  if(!data.length){exhausted=true;break;}
+  for(const p of data){
+   if(p?.userNo==null||p.pgCode==null)throw Error('라운드 키 없음');
+   const k=String(p.userNo);
+   if(keys.has(k))throw Error('페이지 중복 또는 베스트 순위 구조 불일치');
+   keys.add(k);all.push(p);
+   if(all.length>MAX_RANK_PLAYERS)throw Error('참가자 처리 상한 '+MAX_RANK_PLAYERS+'명 초과');
+  }
+  if(expected!==null&&all.length===expected){exhausted=true;break;}
+ }
+ if(!exhausted)throw Error('페이지 제한 도달: 전체 조회 불확실');
+ if(!all.length)throw Error('조회 가능한 참가자 없음');
+ if(expected!==null&&all.length!==expected)throw Error('공식 참가자 수와 순위 조회 인원 불일치: '+all.length+'/'+expected+'명');
+ return all;
+}
+async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');const s=(await request('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0]?.tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode),all=await collectStrokeRanks(ts,s);
  const base=all.map((p,i)=>showNames&&typeof p.userNickname==='string'&&p.userNickname.trim()?p.userNickname.trim().slice(0,75):'참가자 '+String(i+1).padStart(2,'0'));
  const reserved=new Set(base),used=new Set();
  const names=base.map((name,i)=>{let candidate=name;if(base.filter(x=>x===name).length>1||used.has(name)){let j=1;do{candidate=name+' (#'+(i+1)+(j===1?'':'-'+j)+')';j++;}while(reserved.has(candidate)||used.has(candidate));}used.add(candidate);return candidate;});
