@@ -17,7 +17,7 @@ async function fetchFixture(url,{signal}={}){
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
 }
-const {loadBest:load,withApiSlot}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot}')(Golf,fetchFixture);
+const {loadBest:load,withApiSlot,collectStrokeRanks}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot,collectStrokeRanks}')(Golf,fetchFixture);
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
@@ -32,6 +32,23 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  variant='emptyCourse';await reject(/코스 요약 구조 미확인/);
  variant='network';await reject(/^Error: NETWORK\/CORS$/);
  variant='json';await reject(/^Error: JSON 응답 오류$/);
+ // Pagination regression: short pages, exact boundaries, and incomplete/duplicate responses.
+ for(const n of [1,49,50,51,99,100,101,200,500]){
+  for(const size of [25,50]){
+   let calls=0;
+   const rows=Array.from({length:n},(_,i)=>({userNo:i+1,pgCode:i+100}));
+   const fetchPage=async path=>{calls++;const p=Number(new URLSearchParams(path.split('?')[1]).get('page'));return {data:rows.slice((p-1)*size,p*size)};};
+   eq((await collectStrokeRanks('123',{ccInfo:[{}],joinCount:n},fetchPage)).length,n);
+   eq(calls,Math.ceil(n/size));
+  }
+ }
+ const one={userNo:1,pgCode:1};
+ await assert.rejects(()=>collectStrokeRanks('123',{ccInfo:[{}],joinCount:501},async()=>{throw Error('unexpected request')}),/상한 500명/);checks++;
+ await assert.rejects(()=>collectStrokeRanks('123',{ccInfo:[{}],joinCount:2},async()=>({data:[one]})),/페이지 중복/);checks++;
+ let pageCalls=0;
+ await assert.rejects(()=>collectStrokeRanks('123',{ccInfo:[{}],joinCount:2},async()=>({data:pageCalls++===0?[one]:[]})),/인원 불일치/);checks++;
+ pageCalls=0;
+ eq((await collectStrokeRanks('123',{},async()=>({data:pageCalls++===0?[one]:[]}))).length,1);
  // Cross-feature shared queue: occupied slots, queued cancellation, failure recovery.
  let started=0,release=[];
  const block=()=>{started++;return new Promise(resolve=>release.push(resolve))};
