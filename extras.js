@@ -53,7 +53,7 @@ function simulateRank(p,players,saving){
 
 /* Snapshot records contain display nicknames and derived results only. No raw API identifiers. */
 function makeSnapshot(scope,ranking,players,awards,at){
- if(typeof scope!=='string'||!scope||!Number.isFinite(at)||!Array.isArray(ranking)||!ranking.length||ranking.length>100||ranking.length!==players.length)return null;
+ if(typeof scope!=='string'||!scope||!Number.isFinite(at)||!Array.isArray(ranking)||!ranking.length||ranking.length>500||ranking.length!==players.length)return null;
  const map=new Map(players.map(p=>[p.player,p])),seen=new Set(),rows=[];
  for(const r of ranking){
   const p=map.get(r.name);
@@ -64,7 +64,7 @@ function makeSnapshot(scope,ranking,players,awards,at){
  return {scope,at,rows};
 }
 function validSnapshot(s){
- return !!s&&typeof s.scope==='string'&&s.scope.length>0&&s.scope.length<=300&&Number.isFinite(s.at)&&s.at>0&&s.at<=8640000000000000&&Array.isArray(s.rows)&&s.rows.length>0&&s.rows.length<=100&&new Set(s.rows.map(r=>r?.name)).size===s.rows.length&&s.rows.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=75&&Number.isInteger(r.rank)&&r.rank>0&&Number.isInteger(r.score)&&(r.roundCount===undefined||Number.isSafeInteger(r.roundCount)&&r.roundCount>0)&&Array.isArray(r.titles)&&r.titles.length<=18&&r.titles.every(t=>Array.isArray(t)&&typeof t[0]==='string'&&/^[a-z0-9]+$/.test(t[0])&&Number.isInteger(t[1])&&t[1]>=1&&t[1]<=3)&&new Set(r.titles.map(t=>t[0])).size===r.titles.length);
+ return !!s&&typeof s.scope==='string'&&s.scope.length>0&&s.scope.length<=300&&Number.isFinite(s.at)&&s.at>0&&s.at<=8640000000000000&&Array.isArray(s.rows)&&s.rows.length>0&&s.rows.length<=500&&new Set(s.rows.map(r=>r?.name)).size===s.rows.length&&s.rows.every(r=>r&&typeof r.name==='string'&&r.name.trim()&&r.name.length<=75&&Number.isInteger(r.rank)&&r.rank>0&&Number.isInteger(r.score)&&(r.roundCount===undefined||Number.isSafeInteger(r.roundCount)&&r.roundCount>0)&&Array.isArray(r.titles)&&r.titles.length<=18&&r.titles.every(t=>Array.isArray(t)&&typeof t[0]==='string'&&/^[a-z0-9]+$/.test(t[0])&&Number.isInteger(t[1])&&t[1]>=1&&t[1]<=3)&&new Set(r.titles.map(t=>t[0])).size===r.titles.length);
 }
 function appendSnapshot(history,next){
  if(!validSnapshot(next))return history.slice();
