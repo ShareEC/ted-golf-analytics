@@ -10,7 +10,19 @@ function switchView(key,scroll=true){if(!viewKeys.includes(key))return;if(key!==
 function showRank(rows,origin,partial=false){ranked=rows;rankOrigin=origin;rankPartial=partial;$('rankPanel').hidden=!rows.length||(!$('views').hidden&&activeView!=='overview');renderRank();}
 
 
-let officialDistanceRanks=null;
+let officialDistanceRanks=null,officialTournamentRecords=null;
+const multiLabels=['버디','파','보기','양파'];
+function renderTournamentRecords(){
+ const data=rankOrigin.startsWith('골프존')?officialTournamentRecords:null,root=$('officialRecordsPanel');root.hidden=!data;
+ if(!data){$('officialHoleRows').innerHTML='';$('officialMultiRows').innerHTML='';return;}
+ const h=data.holeinone;
+ $('officialHoleCount').textContent='홀인원 '+(h.total===null?'미확인':h.total+'회');
+ $('officialHoleNote').textContent=(h.complete?'공식 요약과 목록 수 일치':'목록 완전성 미확인')+' · 수신 '+h.rows.length+'건 · 선수 연결 '+h.matched+'건'+(h.status==='error'?' · 조회 실패':'');
+ $('officialHoleRows').innerHTML=h.rows.length?'<div class="tablewrap"><table><thead><tr><th>달성자</th><th>코스 · 홀</th><th>일시</th></tr></thead><tbody>'+h.rows.map(r=>'<tr><td>'+esc(r.name??'선수 미연결')+'</td><td>'+esc([r.course,r.hole===null?'':r.hole+'H'].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(r.date||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p>'+(h.complete&&h.total===0?'홀인원 기록 없음':'상세 목록 미확인')+'</p>';
+ const mode=$('officialMultiMode').value;
+ $('officialMultiRows').innerHTML=data.multiple.filter(r=>r.mode===mode).map(r=>'<div class="distance-card"><h3>多'+multiLabels[r.type-1]+'</h3><p class="small">'+(r.status==='ok'?'공식 반환 목록 '+r.rows.length+'명':'조회 실패')+'</p>'+(r.rows.length?'<div class="tablewrap"><table><thead><tr><th>순위</th><th>선수</th><th>기록</th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+x.rank+'위</td><td>'+esc(x.name??'선수 미연결')+'</td><td>'+x.count+'개</td></tr>').join('')+'</tbody></table></div>':'<p>반환 기록 없음 또는 미확인</p>')+'</div>').join('');
+}
+$('officialMultiMode').addEventListener('change',renderTournamentRecords);
 function distanceEventsReady(){return rankOrigin.startsWith('골프존')&&Array.isArray(officialDistanceRanks);}
 function distanceEventLabel(type){return type===1?'롱기스트':'니어리스트';}
 function distanceHoleLabel(e){return e.course+' '+e.hole+'H · 전체 '+e.overall+'H';}
@@ -72,7 +84,7 @@ function renderRank(){
  bindAvatars(table);
  for(const b of table.querySelectorAll('[data-player-index]'))b.onclick=()=>{$('player').value=b.dataset.playerIndex;player();renderRivals();updateSelection();switchView('personal')};
  if(focusKey&&rankColumns.some(c=>c[0]===focusKey))table.querySelector('[data-rank-key="'+focusKey+'"]')?.focus({preventScroll:true});
- table.scrollLeft=scrollLeft;table.scrollTop=scrollTop;renderParticipation();renderDistanceEvents();
+ table.scrollLeft=scrollLeft;table.scrollTop=scrollTop;renderParticipation();renderDistanceEvents();renderTournamentRecords();
 }
 
 
@@ -93,9 +105,9 @@ function captureSnapshot(){
  if(history.length!==state.history.length||history.at(-1)!==state.history.at(-1))if(!writeSnapshots(history))snapshotContext.reason='스냅샷 저장 실패';
 }
 function setSnapshotContext(result){
- participationMeta=result.participation??null;officialDistanceRanks=result.distanceRanks??null;
+ participationMeta=result.participation??null;officialDistanceRanks=result.distanceRanks??null;officialTournamentRecords=result.tournamentRecords??null;
  snapshotContext={eligible:result.snapshotEligible===true,scope:'1340303:'+ds.courseKey+':'+ms[0].holes.map(h=>h.par).join(','),ranking:result.ranking,reason:result.snapshotEligible?'':'상세 조회 누락 또는 닉네임 중복·미확인으로 신규 저장 보류'};
- captureSnapshot();renderSnapshots();updateSelection();renderParticipation();renderDistanceEvents();course();
+ captureSnapshot();renderSnapshots();updateSelection();renderParticipation();renderDistanceEvents();renderTournamentRecords();renderPlayerCard(ms[+$('player').value]||ms[0]);course();
 }
 function renderSnapshots(){
  const state=snapshotState(),ctx=snapshotContext,verifiedHistory=state.history.map(s=>s.participationVerified===true&&s.rows.every(r=>Number.isSafeInteger(r.roundCount)&&r.roundCount>0)?s:{...s,rows:s.rows.map(({roundCount,...r})=>r)}),history=ctx?verifiedHistory.filter(s=>s.scope===ctx.scope):[],last=history.at(-1),prev=history.at(-2),diff=last&&prev?Extras.snapshotChanges(prev,last):null;
@@ -570,6 +582,6 @@ function updateSelection(){
  $('personalQuick').innerHTML=[kpi('상대타수',sign(p.total),'총 '+p.strokes+'타'),kpi('표본 스코어 순위',rank+'위',ms.length+'명 기준'),kpi('평균 비거리',Number.isFinite(p.avgDistance)&&p.avgDistance>0?fmt(p.avgDistance,1)+'m':'—'),kpi('총 퍼트',fmt(p.putts,0)+'타'),...(ds.kind==='best'&&participationReady()?[kpi('대회 참여',participationText(ranked.find(r=>r.name===p.player)?.roundCount),'전체 검증 완료 · 스트로크 순위 API')]:[])].join('');renderSnapshots();renderShotPanels();renderMedia();renderCourseLengths();renderDistanceEvents();
 }
 function dashboardData(){for(const id of ['toolbar','selectionBar','viewNav','views'])$(id).hidden=false;$('mode').dataset.kind=ds.kind;$('status').dataset.state='success';$('rankSearch').value='';showRank(ms.map(m=>({name:m.player,rank:m.officialRank??1+ms.filter(x=>x.total<m.total).length,score:m.total})).sort((a,b)=>a.rank-b.rank),ds.kind==='demo'?'가상 데이터 · 공식 순위 아님':ds.kind==='history'?'제공 이력의 최신 라운드 · 표본 순위':'분석 가능 대표 라운드 · 공식 순위가 없으면 표본 순위');updateSelection();switchView(activeView,false);}
-function startLive(){participationMeta=null;officialDistanceRanks=null;renderDistanceEvents();savePreference();resetMedia();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
-function rankReceived(rows,meta){participationMeta=meta.participation??null;officialDistanceRanks=meta.distanceRanks??null;$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명 / ${meta.roundCount??'미확인'}라운드` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
+function startLive(){participationMeta=null;officialDistanceRanks=null;officialTournamentRecords=null;renderDistanceEvents();renderTournamentRecords();savePreference();resetMedia();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
+function rankReceived(rows,meta){participationMeta=meta.participation??null;officialDistanceRanks=meta.distanceRanks??null;officialTournamentRecords=meta.tournamentRecords??null;$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명 / ${meta.roundCount??'미확인'}라운드` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
 function initDashboard(){$('holeNasmoLoad').onclick=loadHoleVideos;$('holeNasmoVideo').addEventListener('play',()=>$('nasmoVideo').pause());$('nasmoVideo').addEventListener('play',()=>$('holeNasmoVideo').pause());$('holeNasmoVideo').addEventListener('error',()=>{if(!$('holeNasmoVideo').hidden&&holeVideoView)$('holeNasmoStatus').textContent='영상 재생 실패 · 원본 영상 접근 확인 필요';});$('clubSampleLoad').onclick=()=>loadSampleAnalysis('club');$('landingSampleLoad').onclick=()=>loadSampleAnalysis('landing');$('holeMapTee').onchange=()=>{if(holeDetailView){holeDetailView.mapTee=$('holeMapTee').value;renderHoleMap();}};$('holeShotSelect').onchange=()=>chooseShotHole(Number($('holeShotSelect').value));$('holeShotLoad').onclick=loadSelectedHole;$('scorecard').addEventListener('click',e=>{const b=e.target.closest('[data-shot-hole]');if(b)chooseShotHole(Number(b.dataset.shotHole),true);});initSchema();initSnapshots();$('nasmoLoad').onclick=loadNasmoList;$('courseLengthLoad').onclick=()=>{courseLengths=null;course();loadCourseLengths()};$('nasmoVideo').addEventListener('error',()=>{if(!$('nasmoVideo').hidden&&mediaView){mediaView.message='영상 재생 실패 · 원본 영상 접근 또는 형식 확인 필요';$('nasmoStatus').textContent=mediaView.message;}});$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
