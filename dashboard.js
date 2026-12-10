@@ -22,7 +22,8 @@ function renderTournamentRecords(){
  const mode=$('officialMultiMode').value;
  $('officialMultiRows').innerHTML=data.multiple.filter(r=>r.mode===mode).map(r=>'<div class="distance-card"><h3>多'+multiLabels[r.type-1]+'</h3><p class="small">'+(r.status==='ok'?'공식 반환 목록 '+r.rows.length+'명':'조회 실패')+'</p>'+(r.rows.length?'<div class="tablewrap"><table><thead><tr><th>순위</th><th>선수</th><th>기록</th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+x.rank+'위</td><td>'+esc(x.name??'선수 미연결')+'</td><td>'+x.count+'개</td></tr>').join('')+'</tbody></table></div>':'<p>반환 기록 없음 또는 미확인</p>')+'</div>').join('');
 }
-$('officialMultiMode').addEventListener('change',renderTournamentRecords);
+// dashboard.js is loaded before app.js defines its $ helper.
+document.getElementById('officialMultiMode').addEventListener('change',renderTournamentRecords);
 function distanceEventsReady(){return rankOrigin.startsWith('골프존')&&Array.isArray(officialDistanceRanks);}
 function distanceEventLabel(type){return type===1?'롱기스트':'니어리스트';}
 function distanceHoleLabel(e){return e.course+' '+e.hole+'H · 전체 '+e.overall+'H';}

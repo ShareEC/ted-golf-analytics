@@ -11,7 +11,7 @@ with sync_playwright() as p:
  page.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
  page.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
  page.route('https://lobby.golfzon.com/**/details/hole-info',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}))
- errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
+ errs=[];page.on('pageerror',lambda e:(errs.append(str(e)),print('BROWSER ERROR:',str(e),flush=True)))
  html=(base/'index.html').read_text()
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html,n=re.subn(r'<script src="'+re.escape(name)+r'(?:\?[^" ]*)?"></script>',lambda _: '<script>'+ (base/name).read_text()+'</script>',html)
