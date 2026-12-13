@@ -31,8 +31,9 @@ function awards(ms){
   const pool=ms.filter(m=>Number.isFinite(raw(m))&&(!eligible||eligible(m))).map(m=>({player:m.player,value:raw(m),opportunities:id==='recovery'?m.recoveryN:id==='scramble'?m.nonGirN:null}));
   const sorted=pool.slice().sort((a,b)=>(up?b.value-a.value:a.value-b.value)||a.player.localeCompare(b.player,'ko'));
   const n=sorted.length;
-  const rows=n>=3?sorted.map((r,i)=>({...r,rank:1+sorted.filter(x=>up?x.value>r.value:x.value<r.value).length})).filter(r=>!positive||(up?r.value>0:r.value<0)):[];
-  return {id,icon,title,group,rule,unit,n,rows,podium:rows.filter(r=>r.rank<=3),reason:n<3?'유효 표본 3명 미만':!rows.length?'달성 기록 없음':null};
+  const noContrast=['defense','putting'].includes(id)&&n>0&&sorted.every(r=>r.value===0);
+  const rows=n>=3&&!noContrast?sorted.map((r,i)=>({...r,rank:1+sorted.filter(x=>up?x.value>r.value:x.value<r.value).length})).filter(r=>!positive||(up?r.value>0:r.value<0)):[];
+  return {id,icon,title,group,rule,unit,n,rows,podium:rows.filter(r=>r.rank<=3),reason:n<3?'유효 표본 3명 미만':noContrast?'전원 0% · 순위 변별력 없음':!rows.length?'달성 기록 없음':null};
  });
 }
 function playerAwards(p,awards){return awards.flatMap(a=>a.podium.filter(r=>r.player===p).map(r=>({...r,id:a.id,icon:a.icon,title:a.title,unit:a.unit,n:a.n,rule:a.rule}))).sort((a,b)=>a.rank-b.rank||a.title.localeCompare(b.title,'ko'));}

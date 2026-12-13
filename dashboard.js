@@ -6,7 +6,7 @@ let lastPreference=null;
 function readPreference(){try{return JSON.parse(sessionStorage.getItem(prefKey)||'null')||lastPreference}catch(e){return lastPreference}}
 function savePreference(){if(!ds||ds.kind!=='best'||!ms?.length)return;lastPreference={view:activeView,player:ms[+$('player').value]?.player||null,rival:ms[+$('rival').value]?.player||null};try{sessionStorage.setItem(prefKey,JSON.stringify(lastPreference))}catch(e){/* blocked storage: in-memory only */}}
 function restorePreference(){activeView='overview';if(ds.kind!=='best')return;const saved=readPreference();if(!saved)return;for(const id of ['player','rival']){const i=ms.findIndex(m=>m.player===saved[id]);if(i>=0)$(id).value=String(i)}if(viewKeys.includes(saved.view))activeView=saved.view;}
-function switchView(key,scroll=true){if(!viewKeys.includes(key))return;if(key!=='personal'&&activeView==='personal'){for(const ctrl of [teeAbort,approachAbort,puttingAbort])ctrl?.abort();teeAbort=null;approachAbort=null;puttingAbort=null;for(const v of [teeView,approachView,puttingView])if(v?.busy){v.busy=false;v.message='탭 변경으로 조회 취소';}resetSampleAnalysis();resetHoleDetail();resetSchema();stopNasmo();renderShotPanels();if(mediaView){mediaView.seq=null;mediaView.message='';}renderMedia();}activeView=key;$('rankPanel').hidden=key!=='overview'||!ranked.length;for(const page of document.querySelectorAll('[data-page]'))page.hidden=page.dataset.page!==key;for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===key));savePreference();if(scroll)window.scrollTo({top:0,left:0,behavior:'instant'});if(key==='course')loadCourseLengths();}
+function switchView(key,scroll=true){if(!viewKeys.includes(key))return;if(key!=='personal'&&activeView==='personal'){for(const ctrl of [teeAbort,approachAbort,puttingAbort])ctrl?.abort();teeAbort=null;approachAbort=null;puttingAbort=null;for(const v of [teeView,approachView,puttingView])if(v?.busy){v.busy=false;v.message='탭 변경으로 조회 취소';}resetSampleAnalysis();resetHoleDetail();resetSchema();stopNasmo();renderShotPanels();if(mediaView){mediaView.seq=null;mediaView.message='';}renderMedia();}if(key!=='course'&&activeView==='course')courseTeeAbort?.abort();activeView=key;$('rankPanel').hidden=key!=='overview'||!ranked.length;for(const page of document.querySelectorAll('[data-page]'))page.hidden=page.dataset.page!==key;for(const button of document.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===key));savePreference();if(scroll)window.scrollTo({top:0,left:0,behavior:'instant'});if(key==='course'){loadCourseLengths();renderCourseTee();}}
 function showRank(rows,origin,partial=false){ranked=rows;rankOrigin=origin;rankPartial=partial;$('rankPanel').hidden=!rows.length||(!$('views').hidden&&activeView!=='overview');renderRank();}
 
 
@@ -280,8 +280,38 @@ async function loadSelectedHole(){
 
 let teeSource=null,teeView=null,teeAbort=null,approachView=null,approachAbort=null,puttingView=null,puttingAbort=null;
 const teeLabels={fairway:'페어웨이',green:'그린·홀인',apron:'에이프런',rough:'러프',bunker:'벙커',ob:'OB',penalty:'페널티',drop:'드롭존',unknown:'미확인'};
-function resetTee(){resetHoleDetail();teeAbort?.abort();approachAbort?.abort();puttingAbort?.abort();teeAbort=null;approachAbort=null;puttingAbort=null;teeSource=null;teeView=null;approachView=null;puttingView=null;}
-function setTeeSource(source){resetTee();teeSource=source;renderShotPanels();}
+function resetTee(){resetHoleDetail();teeAbort?.abort();approachAbort?.abort();puttingAbort?.abort();teeAbort=null;approachAbort=null;puttingAbort=null;teeSource=null;teeView=null;approachView=null;puttingView=null;resetCourseTee();}
+function setTeeSource(source){resetTee();teeSource=source;renderShotPanels();renderCourseTee();}
+// Course-wide comparisons are explicitly requested one hole at a time.
+let courseTeeAbort=null,courseTeeCache=new Map(),courseTeeBusy=false;
+function resetCourseTee(){courseTeeAbort?.abort();courseTeeAbort=null;courseTeeCache=new Map();courseTeeBusy=false;renderCourseTee();}
+function renderCourseTee(){
+ const root=document.getElementById('courseTeePanel');if(!root)return;
+ const sel=document.getElementById('courseTeeHole'),btn=document.getElementById('courseTeeLoad'),cancel=document.getElementById('courseTeeCancel'),note=document.getElementById('courseTeeStatus'),out=document.getElementById('courseTeeRows');
+ const ready=!!teeSource&&Array.isArray(ms)&&ms.length>0&&ds?.kind==='best';
+ const eligible=ready?ms[0].holes.filter(h=>h.par>=4&&![7,15].includes(h.no)):[];
+ const old=Number(sel.value);
+ if(sel.options.length!==eligible.length||eligible.some((h,i)=>Number(sel.options[i]?.value)!==h.no)){sel.replaceChildren(...eligible.map(h=>new Option(h.no+'H · Par '+h.par,String(h.no))));if(eligible.some(h=>h.no===old))sel.value=String(old);}
+ const no=Number(sel.value),data=courseTeeCache.get(no);
+ sel.disabled=!ready||courseTeeBusy;btn.disabled=!ready||!eligible.length||courseTeeBusy;cancel.disabled=!courseTeeBusy;
+ if(!ready){note.textContent='실제 대표 라운드 연결 후 조회 가능합니다.';out.innerHTML='';return;}
+ if(courseTeeBusy){note.textContent='홀별 티샷 수집 중…';return;}
+ if(!data){note.textContent='홀을 선택하고 비교 조회를 누르세요. 선수별 첫 샷을 조회합니다.';out.innerHTML='';return;}
+ const rows=data.rows.slice().sort((a,b)=>b.distance-a.distance||a.name.localeCompare(b.name,'ko')),n=rows.length,avg=n?rows.reduce((sum,r)=>sum+r.distance,0)/n:null,top=rows[0]?.distance||1,p=ms[+document.getElementById('player').value],own=rows.find(r=>r.name===p?.player),peer=rows.filter(r=>r.name!==p?.player),peerAvg=peer.length?peer.reduce((s,r)=>s+r.distance,0)/peer.length:null;
+ note.textContent=no+'H · 유효 '+n+'/'+data.total+'명 · 미수신/무효 '+(data.total-n)+'명'+(data.cancelled?' · 조회 취소(부분 결과)':'')+' · 대표 라운드 첫 샷 이동 거리';
+ const meters=v=>Number.isFinite(v)?fmt(v,1)+'m':'—';
+ out.innerHTML='<div class="grid">'+kpi('전체 평균',meters(avg))+kpi('최장 티샷',meters(rows[0]?.distance))+kpi('내 티샷',meters(own?.distance),own&&peerAvg!==null?'다른 선수 평균 대비 '+sign(own.distance-peerAvg)+'m':'비교 기록 미확인')+kpi('다른 선수 평균',meters(peerAvg),peer.length+'명')+'</div><div class="tablewrap"><table><thead><tr><th>순위</th><th>선수</th><th>티샷 거리</th><th>거리 비교</th></tr></thead><tbody>'+rows.map(r=>'<tr'+(r.name===p?.player?' style="background:var(--fairway-tint)"':'')+'><td>'+(1+rows.filter(x=>x.distance>r.distance).length)+'위</td><td>'+esc(r.name)+(r.name===p?.player?' (나)':'')+'</td><td>'+meters(r.distance)+'</td><td><div class="tee-track" style="min-width:80px"><i style="width:'+(100*r.distance/top)+'%"></i></div></td></tr>').join('')+'</tbody></table></div>';
+}
+async function loadCourseTee(){
+ const source=teeSource,no=Number(document.getElementById('courseTeeHole').value);if(!source||courseTeeBusy||!ms?.length||!ms[0].holes.some(h=>h.no===no&&h.par>=4&&![7,15].includes(no)))return;
+ const players=ms.map(p=>p.player),ctrl=new AbortController(),rows=[];courseTeeAbort=ctrl;courseTeeBusy=true;renderCourseTee();let next=0,done=0;
+ async function worker(){while(next<players.length&&!ctrl.signal.aborted){const name=players[next++];try{if(source.available(name)){const r=await source.loadHole(name,no,ctrl.signal),distance=r?.shots?.[0]?.distance;if(!ctrl.signal.aborted&&r?.status==='ok'&&Number.isFinite(distance)&&distance>=2)rows.push({name,distance});}}catch(e){}if(!ctrl.signal.aborted&&courseTeeAbort===ctrl)document.getElementById('courseTeeStatus').textContent=no+'H 티샷 조회 '+(++done)+'/'+players.length+'명';}}
+ try{await Promise.all(Array.from({length:3},worker));}finally{if(courseTeeAbort===ctrl&&teeSource===source){courseTeeCache.set(no,{rows,total:players.length,cancelled:ctrl.signal.aborted});courseTeeAbort=null;courseTeeBusy=false;renderCourseTee();}}
+}
+document.getElementById('courseTeeHole').addEventListener('change',renderCourseTee);
+document.getElementById('courseTeeLoad').addEventListener('click',loadCourseTee);
+document.getElementById('courseTeeCancel').addEventListener('click',()=>courseTeeAbort?.abort());
+
 function renderTee(){
  const p=ms?.[+$('player').value];
  if(teeView?.name!==p?.player){teeAbort?.abort();teeAbort=null;teeView=p?{name:p.player,result:null,busy:false,message:''}:null;}

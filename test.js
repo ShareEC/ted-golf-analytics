@@ -64,3 +64,5 @@ const reportSolo=X.personalReport(rp,[rp]);a.equal(reportSolo.delta,null);a.equa
 const reportZero=X.personalReport({...rp,avgDistance:0},[{...rp,avgDistance:0},...rpeers.slice(1)]);a.equal(reportZero.comp.find(x=>x.key==='avgDistance').percentile,null);a.equal(reportZero.rating.overall,null);
 const reportGood=X.personalReport(rpeers[1],rpeers);a.equal(reportGood.rank.current,1);a.equal(reportGood.goal,null);a.equal(reportGood.putt.cap2,0);
 console.log('31 personal report assertions passed');
+
+const zeroDefense=F.awards(awardPlayers.map(p=>({...p,double:0,three:0})));a.equal(zeroDefense.find(x=>x.id==='defense').podium.length,0);a.equal(zeroDefense.find(x=>x.id==='putting').rows.length,0);a.equal(F.awards(cardPlayers).find(x=>x.id==='defense').podium[0].value,0);
