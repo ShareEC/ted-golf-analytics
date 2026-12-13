@@ -13,8 +13,6 @@ const awardDefs=[
  ['birdie','🔥','버디 사냥꾼','score','버디 이하 홀 최다','birdies',true,'홀',null,true],
  ['eagle','🦅','이글 헌터','score','이글 이하 홀 최다','eagles',true,'홀',null,true],
  ['par','🏔️','파 세이브 마스터','score','파 이하 비율 최고','parSave',true,'%'],
- ['defense','🛡️','철벽 수비','score','더블보기 이상 비율 최저','double',false,'%'],
- ['putting','🪄','퍼팅 방어왕','putt','3퍼트 이상 비율 최저','three',false,'%'],
  ['puttcount','🏌️','퍼트 절약왕','putt','총 퍼트 수 최저 (그린 도달 조건 미보정)','putts',false,'타'],
  ['scramble','🔧','리커버리 마스터','shot','스크램블링 근사 최고 · 기회 3홀 이상','scramble',true,'%',m=>m.proxy&&m.nonGirN>=3],
  ['back','⚡','후반 스퍼트','streak','후반 개선 타수 최고','backDelta',false,'타',null,true],
@@ -31,9 +29,8 @@ function awards(ms){
   const pool=ms.filter(m=>Number.isFinite(raw(m))&&(!eligible||eligible(m))).map(m=>({player:m.player,value:raw(m),opportunities:id==='recovery'?m.recoveryN:id==='scramble'?m.nonGirN:null}));
   const sorted=pool.slice().sort((a,b)=>(up?b.value-a.value:a.value-b.value)||a.player.localeCompare(b.player,'ko'));
   const n=sorted.length;
-  const noContrast=['defense','putting'].includes(id)&&n>0&&sorted.every(r=>r.value===0);
-  const rows=n>=3&&!noContrast?sorted.map((r,i)=>({...r,rank:1+sorted.filter(x=>up?x.value>r.value:x.value<r.value).length})).filter(r=>!positive||(up?r.value>0:r.value<0)):[];
-  return {id,icon,title,group,rule,unit,n,rows,podium:rows.filter(r=>r.rank<=3),reason:n<3?'유효 표본 3명 미만':noContrast?'전원 0% · 순위 변별력 없음':!rows.length?'달성 기록 없음':null};
+  const rows=n>=3?sorted.map((r,i)=>({...r,rank:1+sorted.filter(x=>up?x.value>r.value:x.value<r.value).length})).filter(r=>!positive||(up?r.value>0:r.value<0)):[];
+  return {id,icon,title,group,rule,unit,n,rows,podium:rows.filter(r=>r.rank<=3),reason:n<3?'유효 표본 3명 미만':!rows.length?'달성 기록 없음':null};
  });
 }
 function playerAwards(p,awards){return awards.flatMap(a=>a.podium.filter(r=>r.player===p).map(r=>({...r,id:a.id,icon:a.icon,title:a.title,unit:a.unit,n:a.n,rule:a.rule}))).sort((a,b)=>a.rank-b.rank||a.title.localeCompare(b.title,'ko'));}

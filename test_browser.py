@@ -55,9 +55,11 @@ with sync_playwright() as p:
  page.locator('[data-view=compare]').click()
  # Award filtering, linked player navigation and personal podium collection.
  page.locator('[data-view=overview]').click()
- assert page.locator('#awards .podium-card').count()==18
+ assert page.locator('#awards .podium-card').count()==16
+ assert '철벽 수비' not in page.locator('#awards').inner_text()
+ assert '퍼팅 방어왕' not in page.locator('#awards').inner_text()
  page.locator('#awardGroup').select_option('putt')
- assert page.locator('#awards .podium-card').count()==2
+ assert page.locator('#awards .podium-card').count()==1
  page.locator('#awardGroup').select_option('all')
  first_award=page.locator('#awards [data-award-player]').first
  selected=first_award.get_attribute('data-award-player')

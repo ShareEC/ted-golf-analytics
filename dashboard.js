@@ -111,7 +111,7 @@ function setSnapshotContext(result){
  captureSnapshot();renderSnapshots();updateSelection();renderParticipation();renderDistanceEvents();renderTournamentRecords();renderPlayerCard(ms[+$('player').value]||ms[0]);course();
 }
 function renderSnapshots(){
- const state=snapshotState(),ctx=snapshotContext,verifiedHistory=state.history.map(s=>s.participationVerified===true&&s.rows.every(r=>Number.isSafeInteger(r.roundCount)&&r.roundCount>0)?s:{...s,rows:s.rows.map(({roundCount,...r})=>r)}),history=ctx?verifiedHistory.filter(s=>s.scope===ctx.scope):[],last=history.at(-1),prev=history.at(-2),diff=last&&prev?Extras.snapshotChanges(prev,last):null;
+ const state=snapshotState(),ctx=snapshotContext,verifiedHistory=state.history.map(s=>s.participationVerified===true&&s.rows.every(r=>Number.isSafeInteger(r.roundCount)&&r.roundCount>0)?s:{...s,rows:s.rows.map(({roundCount,...r})=>r)}),history=ctx?verifiedHistory.filter(s=>s.scope===ctx.scope).map(s=>({...s,rows:s.rows.map(r=>({...r,titles:r.titles.filter(t=>!['defense','putting'].includes(t[0]))}))})):[],last=history.at(-1),prev=history.at(-2),diff=last&&prev?Extras.snapshotChanges(prev,last):null;
  $('snapshotEnable').hidden=state.enabled;$('snapshotEnable').disabled=!ctx?.eligible||!!state.error;
  $('snapshotClear').hidden=!state.enabled&&!state.error;
  $('snapshotStatus').textContent=state.error||(!state.enabled?(!ctx?.eligible?(ctx?.reason||'실제 대회의 유효 조회 후 추적을 시작할 수 있습니다.'):'기록 추적 꺼짐 · 활성화 이후 변경된 관측값만 이 브라우저에 저장합니다.'):!ctx?'현재 실제 대회 비교 불가 · 기존 저장 기록은 유지됩니다.':ctx.reason||('저장 '+history.length+'회 · 최근 기록 '+(last?snapshotDate(last.at):'없음')+' · 동일 기록 반복 조회는 저장하지 않음'));
