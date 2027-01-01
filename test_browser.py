@@ -500,15 +500,15 @@ with sync_playwright() as p:
   url=route.request.url
   if '/summary' in url:
    event_requests.append(url)
-   data={'ccInfo':[{'tsCode':'456' if '/1355061/' in url else '123'}],'wtmName':'1월 TED' if '/1355061/' in url else '12월 TED','joinCount':0,'roundCount':0}
+   data={'ccInfo':[{'tsCode':'456' if '/1354834/' in url else '123'}],'wtmName':'1월 TED' if '/1354834/' in url else '12월 TED','joinCount':0,'roundCount':0}
   elif '/rank/stroke/' in url: data=[]
   else: data=[]
   route.fulfill(status=200,json={'data':data},headers={'Access-Control-Allow-Origin':'*'})
  monthly.route('https://fairway.golfzon.com/**',monthly_response)
  monthly.goto('https://ted-monthly-test.invalid/')
  monthly.wait_for_function("document.getElementById('mode').textContent.includes('기록 없음')")
- assert monthly.locator('#eventSelect').input_value()=='1355061'
- assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1355061')
+ assert monthly.locator('#eventSelect').input_value()=='1354834'
+ assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1354834')
  assert monthly.locator('#views').is_hidden()
  assert monthly.locator('#analysisCatalog').is_visible()
  assert monthly.locator('#holeShotSelect option[value="7"]').text_content()=='7H'
@@ -520,7 +520,7 @@ with sync_playwright() as p:
  assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1340303')
  assert monthly.locator('#holeShotSelect option[value="7"]').text_content()=='7H · 카드만'
  assert monthly.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')")=='legacy-test'
- assert any('/1355061/summary' in u for u in event_requests)
+ assert any('/1354834/summary' in u for u in event_requests)
  assert any('/1340303/summary' in u for u in event_requests)
  monthly.close()
  b.close()
