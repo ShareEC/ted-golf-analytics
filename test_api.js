@@ -23,9 +23,9 @@ const {loadBest:load,withApiSlot,collectStrokeRanks}=new Function('Golf','fetch'
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
- eq(r.dataset.rounds.length,3);eq(r.tournamentRecords.holeinone.total,1);eq(r.tournamentRecords.holeinone.complete,true);eq(r.tournamentRecords.holeinone.rows[0].name,'P1');eq(r.tournamentRecords.multiple.length,8);eq(r.tournamentRecords.multiple[0].rows[0].count,4);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests%8,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
+ eq(r.dataset.rounds.length,3);eq(r.tournamentRecords.holeinone.total,1);eq(r.tournamentRecords.holeinone.complete,true);eq(r.tournamentRecords.holeinone.rows[0].name,'P1');eq(r.tournamentRecords.multiple.length,4);eq(r.tournamentRecords.multiple.every(x=>[1,2].includes(x.type)),true);eq(r.tournamentRecords.multiple[0].rows[0].count,4);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests%4,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
  await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
- variant='missingCount';r=await load('1340303',()=>{},true);eq(r.participation.complete,false);eq(r.ranking.map(p=>p.roundCount),[null,null,null]);eq(awardRequests%8,0);
+ variant='missingCount';r=await load('1340303',()=>{},true);eq(r.participation.complete,false);eq(r.ranking.map(p=>p.roundCount),[null,null,null]);eq(awardRequests%4,0);
  variant='collision';r=await load('1340303',()=>{},true);eq(new Set(r.ranking.map(x=>x.name)).size,3);eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,false);
  variant='badRank';r=await load('1340303',()=>{},true);eq(r.ranking[1].rank,null);eq(r.snapshotEligible,false);
  variant='partial';r=await load('1340303',()=>{},true);eq(r.ranking.length,3);eq(r.dataset.rounds.length,2);eq(r.message.includes('HTTP 503 1명'),true);eq(r.snapshotEligible,false);
@@ -77,3 +77,4 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  eq(await withApiSlot(()=>42),42);
  console.log(checks+' API regression assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
