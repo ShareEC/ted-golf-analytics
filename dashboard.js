@@ -731,7 +731,7 @@ function initDashboard(){initMonitorTheme();initPanelControls();initSeason();for
 let focusedPanel=null,focusButton=null;
 function restorePanel(){if(!focusedPanel)return;focusedPanel.classList.remove('panel-maximized');focusButton.textContent='⛶';focusButton.setAttribute('aria-label','패널 확대');focusButton.setAttribute('aria-pressed','false');focusedPanel=null;focusButton=null;}
 function initPanelControls(){
- for(const id of ['rankMain','individualRankPanel','awardsPanel','radarPanel','roundMetricPanel','scorecardPanel','rivalPanel','coursePanel','holeRankPanel','heatPanel','scoreDistributionPanel','officialRecordsPanel','officialDistancePanel','seasonSummaryPanel','seasonPlayerPanel']){
+ for(const id of ['rankMain','awardsPanel','radarPanel','roundMetricPanel','scorecardPanel','rivalPanel','coursePanel','holeRankPanel','heatPanel','scoreDistributionPanel','officialRecordsPanel','officialDistancePanel','seasonSummaryPanel','seasonPlayerPanel']){
   const panel=$(id);if(!panel)continue;const b=document.createElement('button');b.type='button';b.className='panel-expand';b.textContent='⛶';b.setAttribute('aria-label','패널 확대');b.setAttribute('aria-pressed','false');
   b.onclick=e=>{e.preventDefault();e.stopPropagation();if(focusedPanel===panel){restorePanel();return;}restorePanel();if(panel.tagName==='DETAILS')panel.open=true;focusedPanel=panel;focusButton=b;panel.classList.add('panel-maximized');b.textContent='×';b.setAttribute('aria-label','패널 원래 크기');b.setAttribute('aria-pressed','true');};
   panel.append(b);
@@ -750,7 +750,7 @@ async function loadSeason(){
  const generation=++seasonGeneration;seasonPlayerGeneration++;seasonData=null;
  $('seasonLoad').disabled=true;$('seasonPlayer').disabled=true;
  $('seasonPlayer').replaceChildren(new Option('조회 중',''));
- $('seasonSummary').replaceChildren();$('seasonPlayerRows').replaceChildren();
+ $('seasonSummary').replaceChildren();$('seasonPlayerRows').replaceChildren();clearSeasonTrends();
  $('seasonStatus').textContent='월별 대회 순위 조회 중…';$('seasonPlayerStatus').textContent='선수 선택 대기';
  try{
   const data=await loadSeasonComparison();if(generation!==seasonGeneration)return;seasonData=data;
@@ -759,7 +759,7 @@ async function loadSeason(){
   $('seasonSummary').innerHTML=data.months.map(m=>'<article class="season-month"><h3>'+esc(m.label)+'</h3>'+(m.error?'<p class="small">조회 실패 · 재시도 가능</p>':'<div class="grid">'+kpi('조회 참가자',m.observed+'명',m.complete?'전체 페이지 확인':'전체성 미확인')+kpi('유효 스코어',m.valid+'명')+kpi('평균 상대타수',sign(m.average))+kpi('표본 최고',sign(m.best))+'</div><p class="small season-leaders">'+(m.leaders.length?'최저타수: '+esc(m.leaders.slice(0,3).join(' · '))+(m.leaders.length>3?' 외 '+(m.leaders.length-3)+'명':''):'완료된 기록 없음')+'</p>')+'</article>').join('');
   const select=$('seasonPlayer');select.replaceChildren(new Option('선수 선택',''),...data.options.map(o=>new Option(o.label+' · '+o.count+'개월',String(o.index))));
   select.disabled=!data.options.length;
-  $('seasonPlayerStatus').textContent=data.options.length?'선수를 선택하면 해당 월 스코어카드만 조회합니다.':'비교할 선수 기록 없음';
+  $('seasonPlayerStatus').textContent=data.options.length?'선수를 선택하면 해당 월 스코어카드만 조회합니다.':data.months.some(m=>m.error||!m.complete)?'일부 또는 전체 조회 실패 · 선수 기록 미확인':'비교할 선수 기록 없음';
   // Preselect current player only if the display name uniquely matches.
   const name=ds?.kind==='best'?ms?.[+$('player').value]?.player:null;
   const candidates=data.options.filter(o=>o.name===name);if(candidates.length===1){select.value=String(candidates[0].index);renderSeasonPlayer();}
@@ -768,7 +768,7 @@ async function loadSeason(){
 }
 async function renderSeasonPlayer(){
  const generation=++seasonPlayerGeneration,data=seasonData,selection=$('seasonPlayer').value;
- $('seasonPlayerRows').replaceChildren();
+ $('seasonPlayerRows').replaceChildren();clearSeasonTrends();
  if(!data||selection===''){$('seasonPlayerStatus').textContent='선수를 선택해 주세요.';return;}
  $('seasonPlayerStatus').textContent='선택 선수 월별 카드 조회 중…';
  try{
@@ -778,6 +778,27 @@ async function renderSeasonPlayer(){
   const value=(r,key,d)=>{const x=r[key];if(!Number.isFinite(x))return '—';return (key==='score'?sign(x):fmt(x,d))+(['fir','gir','parSave','three'].includes(key)?'%':key==='distance'?'m':key==='rank'?'위':key==='birdies'?'홀':'타');};
   const delta=(key,unit,up,d)=>{const a=rows.at(-2)?.[key],b=rows.at(-1)?.[key];if(!Number.isFinite(a)||!Number.isFinite(b))return '—';const v=b-a;return '<span class="season-delta'+((up?v<0:v>0)?' negative':'')+'">'+(v>0?'+':'')+fmt(v,d)+unit+'</span>';};
   $('seasonPlayerRows').innerHTML='<table><thead><tr><th>항목</th>'+rows.map(r=>'<th>'+esc(r.label)+'</th>').join('')+'<th>최근 변동</th></tr></thead><tbody><tr><th>조회 상태</th>'+rows.map(r=>'<td>'+esc(state[r.status])+(r.complete===false?' · 부분':'')+'</td>').join('')+'<td>—</td></tr><tr><th>닉네임</th>'+rows.map(r=>'<td>'+esc(r.name||'—')+'</td>').join('')+'<td>—</td></tr>'+defs.map(([key,label,unit,up,d])=>'<tr><th>'+label+'</th>'+rows.map(r=>'<td>'+value(r,key,d)+'</td>').join('')+'<td>'+delta(key,unit,up,d)+'</td></tr>').join('')+'</tbody></table>';
+  renderSeasonTrends(rows);
   $('seasonPlayerStatus').textContent='동일 회원번호 기준 · 카드 확인 '+rows.filter(r=>r.status==='card').length+'/'+rows.length+'개월';
  }catch(e){if(generation===seasonPlayerGeneration)$('seasonPlayerStatus').textContent='선수 비교 실패 · 다시 선택해 주세요.';}
+}
+
+function clearSeasonTrends(){const el=$('seasonTrends');el.hidden=true;el.replaceChildren();}
+function renderSeasonTrends(rows){
+ const el=$('seasonTrends'),defs=[['score','상대타수','타',false,0],['rank','공식 순위','위',false,0],['distance','평균 비거리','m',true,1],['putts','총 퍼트','타',false,0]];
+ el.innerHTML=defs.map(([key,label,unit,up,d])=>{
+  const model=Extras.seasonTrend(rows,key,up),n=model.points.length,w=Math.max(280,70+(n-1)*62),h=154,left=38,right=w-34,top=26,bottom=114;
+  const x=i=>n>1?left+(right-left)*i/(n-1):(left+right)/2;
+  const y=v=>top+(up?(model.max-v):(v-model.min))/(model.max-model.min)*(bottom-top);
+  const month=s=>{const m=String(s).match(/(\d{4})년\s*(\d{1,2})월/);return m?m[1].slice(2)+'.'+m[2].padStart(2,'0'):s;};
+  const value=v=>key==='score'?sign(v):fmt(v,d);
+  const header='<div class="trend-heading"><h3>'+label+'</h3><small>'+(up?'높을수록 위':'낮을수록 위')+'</small></div>';
+  if(!model.ticks.length)return '<article class="season-trend" data-trend="'+key+'">'+header+'<div class="trend-empty">확인된 기록 없음</div></article>';
+  const grid=model.ticks.map(t=>'<line class="trend-gridline" x1="34" y1="'+y(t)+'" x2="'+(w-24)+'" y2="'+y(t)+'"/><text class="trend-axis" x="29" y="'+(y(t)+3)+'" text-anchor="end">'+esc(value(t))+'</text>').join('');
+  const lines=model.segments.map(([a,b])=>'<line class="trend-line" x1="'+x(a)+'" y1="'+y(model.points[a].value)+'" x2="'+x(b)+'" y2="'+y(model.points[b].value)+'"/>').join('');
+  const points=model.points.map(p=>'<text class="trend-axis" x="'+x(p.index)+'" y="140" text-anchor="middle">'+esc(month(p.label))+'</text>'+(p.value===null?'<text class="trend-gap" x="'+x(p.index)+'" y="99" text-anchor="middle">—</text>':'<circle class="trend-dot" cx="'+x(p.index)+'" cy="'+y(p.value)+'" r="4.5"/><text class="trend-value" x="'+x(p.index)+'" y="'+(y(p.value)-10)+'" text-anchor="middle">'+esc(value(p.value))+'</text>')).join('');
+  const description=label+' ('+unit+') · '+model.points.map(p=>p.label+' '+(p.value===null?'미확인':value(p.value)+unit)).join(' · ');
+  return '<article class="season-trend" data-trend="'+key+'">'+header+'<div class="trend-scroll"><svg class="trend-chart" viewBox="0 0 '+w+' '+h+'" style="min-width:'+w+'px" role="img" aria-label="'+esc(description)+'">'+grid+lines+points+'</svg></div></article>';
+ }).join('');
+ el.hidden=false;
 }
