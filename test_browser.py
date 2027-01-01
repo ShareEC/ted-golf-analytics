@@ -504,7 +504,7 @@ with sync_playwright() as p:
   url=route.request.url
   if '/summary' in url:
    event_requests.append(url)
-   data={'ccInfo':[{'tsCode':'456' if '/1354834/' in url else '123'}],'wtmName':'1월 TED' if '/1354834/' in url else '12월 TED','joinCount':0,'roundCount':0}
+   data={'ccInfo':[{'tsCode':'456' if '/1354834/' in url else '123',**({'ccNo':'100001081','ccName':'군산 CC - 전주/익산','outCourse':'전주','inCourse':'익산'} if '/1354834/' in url else {})}],'wtmName':'1월 TED' if '/1354834/' in url else '12월 TED','joinCount':0,'roundCount':0}
   elif '/rank/stroke/' in url: data=[]
   else: data=[]
   route.fulfill(status=200,json={'data':data},headers={'Access-Control-Allow-Origin':'*'})
@@ -512,6 +512,9 @@ with sync_playwright() as p:
  monthly.goto('https://ted-monthly-test.invalid/')
  monthly.wait_for_function("document.getElementById('mode').textContent.includes('기록 없음')")
  assert monthly.locator('#eventSelect').input_value()=='1354834'
+ assert '100001081' in monthly.locator('#eventCourseInfo').inner_text()
+ assert '남성 블랙티 / 여성 화이트티' in monthly.locator('#eventCourseInfo').inner_text()
+ assert monthly.locator('#eventCourseCandidate').is_hidden()
  assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1354834')
  assert monthly.locator('#views').is_hidden()
  assert monthly.locator('#analysisCatalog').is_visible()
