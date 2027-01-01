@@ -11,12 +11,12 @@ function challenges(p){return [
  ['gir','그린 정복','GIR 66.6% 이상',p.gir,66.6,true,'%'],
  ['fir','페어웨이 정복','FIR 70% 이상',p.fir,70,true,'%']
  ].map(([id,title,rule,value,target,up,unit])=>({id,title,rule,value,target,unit,done:Number.isFinite(value)?(up?value>=target:value<=target):null}));}
-function similar(p,ms){const axes=root.Golf.axes;const valid=axes.map(([key,,up])=>({key,up,values:ms.map(m=>m[key])}));const pv=valid.map(x=>root.Golf.percentile(p[x.key],x.values,x.up));return ms.filter(m=>m.player!==p.player).map(m=>{const mv=valid.map(x=>root.Golf.percentile(m[x.key],x.values,x.up)), dif=pv.flatMap((v,i)=>v!==null&&mv[i]!==null?[(v-mv[i])**2]:[]);return {player:m.player,n:dif.length,score:dif.length===axes.length?100-Math.sqrt(dif.reduce((a,b)=>a+b,0)/dif.length):null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score||a.player.localeCompare(b.player));}
+function similar(p,ms){const pv=cardRating(p,ms).dimensions;return ms.filter(m=>m.player!==p.player).map(m=>{const mv=cardRating(m,ms).dimensions,dif=pv.flatMap((v,i)=>v.score!==null&&mv[i].score!==null?[(v.score-mv[i].score)**2]:[]);return {player:m.player,n:dif.length,score:dif.length===pv.length?100-Math.sqrt(dif.reduce((a,b)=>a+b,0)/dif.length):null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score||a.player.localeCompare(b.player));}
 
 function cardRating(p,players){
  const G=root.Golf;
- const defs=[['avgDistance','비거리',true],['fir','페어웨이 적중',true],['gir','그린 적중',true],['parSave','파 이하 비율',true],['three','3퍼트 억제',false],['double','더블보기 억제',false]];
- const dimensions=defs.map(([key,label,up])=>{const values=players.map(m=>m[key]).filter(v=>Number.isFinite(v)&&(key!=='avgDistance'||v>0)),value=key==='avgDistance'&&!(p[key]>0)?null:p[key];return {key,label,n:values.length,score:G.percentile(value,values,up)}});
+ const defs=[['tee','티샷',[['avgDistance',true],['fir',true]]],['approach','어프로치',[['gir',true]]],['putting','퍼팅',[['avgPutts',false],['three',false]]],['scoring','스코어 관리',[['parSave',true],['double',false]]]];
+ const dimensions=defs.map(([key,label,metrics])=>{const parts=metrics.map(([field,up])=>{const values=players.map(m=>m[field]).filter(v=>Number.isFinite(v)&&(field!=='avgDistance'||v>0)),value=field==='avgDistance'&&!(p[field]>0)?null:p[field];return {field,n:values.length,score:G.percentile(value,values,up)}});return {key,label,parts,n:Math.min(...parts.map(x=>x.n)),score:parts.every(x=>x.score!==null)?G.mean(parts.map(x=>x.score)):null}});
  const valid=dimensions.filter(d=>d.score!==null).length;
  return {dimensions,valid,overall:valid===dimensions.length?G.mean(dimensions.map(d=>d.score)):null};
 }
