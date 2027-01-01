@@ -4,15 +4,15 @@ const fmt=(v,d=1)=>v==null||!Number.isFinite(v)?'—':v.toFixed(d), sign=v=>v==n
 let ds, ms, holes, isBusy=false;
 function sample(){const pars=[4,4,3,5,4,4,3,5,4,4,3,4,5,4,3,4,5,4];const rounds=[];for(let p=0;p<8;p++){const hs=pars.map((par,i)=>{const scores=[0,1,0,-1,2,0,1,0,1,0,-1,1,0,2,0,1,0,0];let score=scores[(i+p*3)%18]+(p>=5&&i%3===0?1:0)-(p===0&&i%4===0?1:0);const putts=Math.min(par+score,(i+p*2)%9===0?3:(i+p)%5===0?1:2);return {no:i+1,par,score,putts}});const g=hs.filter(h=>h.score+2<=h.putts).length;rounds.push({player:['이글','버디','파세이버','페어웨이','칩샷','롱런','퍼팅맨','루키'][p],roundKey:'demo-'+p,date:'2026-11-29',officialRank:null,avgDistance:255-p*5+(p%3)*3,fir:Math.round((5+(p*3)%10)/14*1000)/10,gir:g/18*100,holes:hs})}return Golf.dataset({schemaVersion:1,kind:'demo',eventName:'TED Championships 2026 (가상)',courseKey:'demo',rounds})}
 function setData(data,msg){const validated=Golf.dataset(data);resetMedia();resetTee();snapshotContext=null;officialDistanceRanks=null;officialTournamentRecords=null;ds=validated;ms=Golf.latest(ds).map(m=>({...m,...Fun.extras(m)}));$('historyPanel').hidden=ds.kind!=='history';holes=Golf.course(ms);$('mode').textContent={demo:'DEMO · 가상 데이터',best:'BEST · 현재 베스트',history:'HISTORY · 제공된 이력'}[ds.kind];$('scope').textContent=`${ds.eventName} · ${ms.length}명 · ${ds.rounds.length}개 기록 · ${ds.kind==='history'?'선수별 최신 완료 라운드 비교 / 제공 이력만 성장 분석':'선수별 1개 라운드 비교'} · 설정 차이 미검증`; $('status').textContent=msg;for(const id of ['player','rival']){const sel=$(id);sel.replaceChildren(...ms.map((m,i)=>new Option(m.player,String(i))));} $('rival').selectedIndex=Math.min(1,ms.length-1);restorePreference();render();dashboardData();}
-function leaderboard(){const best=Math.min(...ms.map(x=>x.total)), dream=holes.reduce((s,h)=>s+h.best,0);$('overview').innerHTML=[kpi('유효 참가자',ms.length,'분석 가능한 스코어카드'),kpi('공식 참가자',ds.kind==='best'?(participationMeta?.joinCount??'—'):'—','대회 요약 API'),kpi('순위 수신',ds.kind==='best'?(participationMeta?.expected??'—'):'—','순위 API 수집 인원'),kpi('최고 상대타수',sign(best),'18홀'),kpi('평균 상대타수',sign(Golf.mean(ms.map(m=>m.total))),'선수별 1개 기록'),kpi('드림 라운드',sign(dream),'홀별 최저 기록의 가상 조합')].join('');renderAwards();renderIndividualRankings();}
+function leaderboard(){renderAwards();renderIndividualRankings();}
 
 let awardResults=[];
 function awardValue(a,r){return a.unit==='%'?percent(r.value):a.id==='back'?sign(-r.value)+'타 개선':a.unit==='타/홀'?sign(r.value)+'타/홀':a.id==='score'?sign(r.value)+'타':fmt(r.value,a.unit==='m'?1:0)+a.unit;}
 function renderAwards(){
  awardResults=Fun.awards(ms);
  const group=$('awardGroup').value;
- const list=awardResults.filter(a=>group==='all'||a.group===group);
- $('awards').innerHTML=list.map(a=>'<article class="podium-card"><header><span class="award-icon">'+esc(a.icon)+'</span><div><h3>'+esc(a.title)+'</h3><p class="small">'+esc(a.rule)+'</p></div></header><p class="small">유효 '+a.n+'명</p>'+(a.reason?'<p class="award-empty">'+esc(a.reason)+'</p>':a.podium.map(r=>'<div class="podium-row"><span class="podium-medal rank-'+r.rank+'">'+r.rank+'위</span><button type="button" class="award-player" data-award-player="'+ms.findIndex(m=>m.player===r.player)+'">'+esc(r.player)+'</button><b>'+esc(awardValue(a,r))+'</b>'+(r.opportunities===null?'':'<small>기회 '+r.opportunities+'홀</small>')+'</div>').join(''))+'</article>').join('');
+ const valid=awardResults.filter(a=>!a.reason&&a.podium.length);const list=valid.filter(a=>group==='all'||a.group===group);$('awardCount').textContent=valid.length+'개 시상 부문';$('awardAllOption').textContent='전체 '+valid.length+'개';$('awardDistributionNote').textContent='표본 분포 기준 제외 '+(awardResults.length-valid.length)+'개';
+ $('awards').innerHTML=list.map(a=>'<article class="podium-card"><header><span class="award-icon">'+esc(a.icon)+'</span><div><h3>'+esc(a.title)+'</h3><p class="small">'+esc(a.rule)+'</p></div></header><p class="small">유효 '+a.n+'명</p>'+(a.reason?'<p class="award-empty">'+esc(a.reason)+'</p>':a.podium.map(r=>'<div class="podium-row"><span class="podium-medal rank-'+r.rank+'">'+r.rank+'위</span><button type="button" class="award-player" data-award-player="'+ms.findIndex(m=>m.player===r.player)+'">'+esc(r.player)+'</button><b>'+esc(awardValue(a,r))+'</b>'+(r.opportunities===null?'':'<small>기회 '+r.opportunities+'홀</small>')+'</div>').join(''))+'</article>').join('')||'<p class="small">현재 분야에 유효한 시상 기록이 없습니다.</p>';
  $('awards').querySelectorAll('[data-award-player]').forEach(b=>b.onclick=()=>{$('player').value=b.dataset.awardPlayer;player();renderRivals();updateSelection();switchView('personal')});
 }
 function renderPlayerAwards(p){
@@ -55,11 +55,14 @@ function renderPersonalInsights(p){
 function bindIndividualLinks(el){el.querySelectorAll('[data-individual-player]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.individualPlayer);if(!ms[i])return;$('player').value=String(i);player();renderRivals();updateSelection();switchView('personal')});}
 function individualLink(name){const i=ms.findIndex(p=>p.player===name);return '<button type="button" class="individual-link" data-individual-player="'+i+'">'+esc(name)+'</button>';}
 function renderIndividualRankings(){
- const r=Extras.individualRankings(ms,awardResults),mode=$('individualRankMode').value,list=mode==='titles'?r.titles:mode==='challenge'?r.challenge:r.ability,rows=list.map(p=>'<tr data-individual-rank="'+p.rank+'"><td>'+p.rank+'</td><td>'+individualLink(p.player)+'</td><td>'+ (mode==='titles'?p.medals.join(' / '):mode==='challenge'?p.done+' / '+p.eligible:fmt(p.overall,1))+'</td></tr>').join('');
- const label=mode==='titles'?'1위 / 2위 / 3위':mode==='challenge'?'달성 / 전체':'종합 백분위';
- $('individualRankNote').textContent=mode==='titles'?'타이틀 보유 선수 '+list.length+'/'+ms.length+'명 · 1위 개수 우선, 이후 2위·3위 순. 부문별 유효 표본 차이 미보정.':mode==='challenge'?'10개 도전과제가 모두 확인된 '+list.length+'/'+ms.length+'명만 순위 산정.':'6개 능력치가 모두 유효한 '+list.length+'/'+ms.length+'명 · 종합 백분위 소수 첫째 자리 기준 공동 순위.';
- $('individualRankRows').innerHTML='<table><thead><tr><th>분석 순위</th><th>참가자</th><th>'+label+'</th></tr></thead><tbody>'+rows+'</tbody></table>'+(list.length?'':'<p>유효 순위 기록 없음</p>');
- bindIndividualLinks($('individualRankRows'));
+ const r=Extras.individualRankings(ms,awardResults);
+ const modes=[['ability','individualRankRows','종합 백분위'],['titles','titleRankRows','1위 / 2위 / 3위'],['challenge','challengeRankRows','달성 / 전체']];
+ for(const [mode,id,label] of modes){
+  const list=r[mode],rows=list.map(p=>'<tr data-individual-rank="'+p.rank+'"><td>'+p.rank+'</td><td>'+individualLink(p.player)+'</td><td>'+(mode==='titles'?p.medals.join(' / '):mode==='challenge'?p.done+' / '+p.eligible:fmt(p.overall,1))+'</td></tr>').join('');
+  $(id).innerHTML='<table><thead><tr><th>분석 순위</th><th>참가자</th><th>'+label+'</th></tr></thead><tbody>'+rows+'</tbody></table>'+(list.length?'':'<p>유효 순위 기록 없음</p>');
+  bindIndividualLinks($(id));
+ }
+ $('individualRankNote').textContent='6개 능력치가 모두 유효한 '+r.ability.length+'/'+ms.length+'명 · 종합 백분위 소수 첫째 자리 기준 공동 순위.';
 }
 function renderHoleRanking(){
  const no=Number($('holeRankSelect').value),list=Extras.holeRanking(ms,no),p=ms[+$('player').value]||ms[0],own=list.find(r=>r.player===p.player);
@@ -82,10 +85,11 @@ const deltas=p.holes.map((h,i)=>({no:h.no,d:h.score-holes[i].avg})).sort((a,b)=>
 if(p.player===r.player){$('matchplay').innerHTML='<p>다른 상대를 선택하면 가상 홀별 맞대결을 확인할 수 있습니다.</p>';return;}const m=Fun.match(p,r);$('matchplay').innerHTML=`<h3 style="margin-top:18px">가상 18홀 매치플레이</h3><div class="grid">${kpi('승리 홀',m.w)}${kpi('동점 홀',m.t)}${kpi('패배 홀',m.l)}</div><div class="scoregrid">${m.rows.map(h=>tile(h,h.v>0?'W':h.v<0?'L':'=',h.v>0?'matchwin':h.v<0?'matchloss':'')).join('')}</div><p><b>${m.w===m.l?'무승부':esc(m.w>m.l?p.player:r.player)+' '+Math.abs(m.w-m.l)+'홀 우세'}</b></p><p class="small">별도 라운드 스코어를 18홀 전부 비교한 가상 경기입니다. 실제 매치플레이 종료 규칙 미적용.</p>`;}
 function renderDream(){const d=Fun.dream(ms),total=d.reduce((s,h)=>s+h.score,0),best=Math.min(...ms.map(p=>p.total));$('dream').innerHTML=`<div class="grid">${kpi('대회 홀별 최고 조합',sign(total))}${kpi('실제 표본 최고',sign(best))}${kpi('가상 기록 차이',(best-total)+'타')}</div><div class="scoregrid">${d.map(h=>tile(h,sign(h.score),h.score<0?'under':h.score>0?'over':'')).join('')}</div><details><summary>홀별 최고 기록 기여자 보기 (공동 포함)</summary><div class="tablewrap"><table class="dreamtable"><tr><th>홀</th><th>스코어</th><th>기여 선수</th></tr>${d.map(h=>`<tr><td>${h.no}H</td><td>${sign(h.score)}</td><td>${esc(h.players.join(' · '))}</td></tr>`).join('')}</table></div></details><p class="small">선수별 대표 라운드에서 홀별 최저 스코어를 합친 가상의 기록입니다.</p>`;}
 initDashboard();
-$('individualRankMode').onchange=()=>{if(ms?.length)renderIndividualRankings()};
+
 $('holeRankSelect').onchange=()=>{if(ms?.length)renderHoleRanking()};
 $('rankSave').oninput=()=>{if(ms?.length)renderRankSimulation(ms[+$('player').value]||ms[0])};
 $('awardGroup').onchange=()=>{if(ms?.length)renderAwards()};
 $('courseSort').onchange=()=>{if(holes&&ms)course()};
 if(new URLSearchParams(location.search).get('tools')==='1')$('sourceTools').hidden=false;
 $('live').click();
+
