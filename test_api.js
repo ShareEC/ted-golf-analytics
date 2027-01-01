@@ -26,12 +26,12 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  let r=await load('1340303',()=>{},true);
  eq(r.dataset.rounds.length,3);eq(r.tournamentRecords.holeinone.total,1);eq(r.tournamentRecords.holeinone.complete,true);eq(r.tournamentRecords.holeinone.rows[0].name,'P1');eq(r.tournamentRecords.multiple.length,4);eq(r.tournamentRecords.multiple.every(x=>[1,2].includes(x.type)),true);eq(r.tournamentRecords.multiple[0].rows[0].count,4);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests%4,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
  await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
- variant='janEmpty';let jan=await load('1355061',()=>{},true);eq(jan.empty,true);eq(jan.ranking.length,0);eq(calls.some(u=>u.endsWith('/info/1355061/summary')),true);
- variant='normal';jan=await load('1355061',()=>{},true);
+ variant='janEmpty';let jan=await load('1354834',()=>{},true);eq(jan.empty,true);eq(jan.ranking.length,0);eq(calls.some(u=>u.endsWith('/info/1354834/summary')),true);
+ variant='normal';jan=await load('1354834',()=>{},true);
  eq(jan.mediaSource.courseAvailable,false);eq(jan.teeSource.available('P1'),true);
  const janShots=await jan.teeSource.loadApproach('P1');eq(janShots.expected,18);
  const dr=normalizeDistanceRank({holeNo:3,courseName:'NEW COURSE',ranks:[{userNo:1,rank:1,distance:220}]},1,[{userNo:1}],['A'],null);eq(dr.overall,null);eq(dr.hole,3);eq(dr.course,'NEW COURSE');
- eq(resolveTedEvent('1354834'),'1355061');eq(resolveTedEvent('1340303'),'1340303');
+ eq(resolveTedEvent('1354834'),'1354834');eq(resolveTedEvent('1355061'),'1354834');eq(resolveTedEvent('1340303'),'1340303');
  variant='missingCount';r=await load('1340303',()=>{},true);eq(r.participation.complete,false);eq(r.ranking.map(p=>p.roundCount),[null,null,null]);eq(awardRequests%4,0);
  variant='collision';r=await load('1340303',()=>{},true);eq(new Set(r.ranking.map(x=>x.name)).size,3);eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,false);
  variant='badRank';r=await load('1340303',()=>{},true);eq(r.ranking[1].rank,null);eq(r.snapshotEligible,false);
