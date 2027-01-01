@@ -11,7 +11,7 @@ function showRank(rows,origin,partial=false){ranked=rows;rankOrigin=origin;rankP
 
 
 let officialDistanceRanks=null,officialTournamentRecords=null;
-const multiLabels=['버디','파','보기','양파'];
+const multiLabels=['버디','파'];
 function renderTournamentRecords(){
  const data=rankOrigin.startsWith('골프존')?officialTournamentRecords:null,root=$('officialRecordsPanel');root.hidden=!data;
  if(!data){$('officialHoleRows').innerHTML='';$('officialMultiRows').innerHTML='';return;}
@@ -20,7 +20,7 @@ function renderTournamentRecords(){
  $('officialHoleNote').textContent=(h.complete?'공식 요약과 목록 수 일치':'목록 완전성 미확인')+' · 수신 '+h.rows.length+'건 · 선수 연결 '+h.matched+'건'+(h.status==='error'?' · 조회 실패':'');
  $('officialHoleRows').innerHTML=h.rows.length?'<div class="tablewrap"><table><thead><tr><th>달성자</th><th>코스 · 홀</th><th>일시</th></tr></thead><tbody>'+h.rows.map(r=>'<tr><td>'+esc(r.name??'선수 미연결')+'</td><td>'+esc([r.course,r.hole===null?'':r.hole+'H'].filter(Boolean).join(' · ')||'—')+'</td><td>'+esc(r.date||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p>'+(h.complete&&h.total===0?'홀인원 기록 없음':'상세 목록 미확인')+'</p>';
  const mode=$('officialMultiMode').value;
- $('officialMultiRows').innerHTML=data.multiple.filter(r=>r.mode===mode).map(r=>'<div class="distance-card"><h3>多'+multiLabels[r.type-1]+'</h3><p class="small">'+(r.status==='ok'?'공식 반환 목록 '+r.rows.length+'명':'조회 실패')+'</p>'+(r.rows.length?'<div class="tablewrap"><table><thead><tr><th>순위</th><th>선수</th><th>기록</th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+x.rank+'위</td><td>'+esc(x.name??'선수 미연결')+'</td><td>'+x.count+'개</td></tr>').join('')+'</tbody></table></div>':'<p>반환 기록 없음 또는 미확인</p>')+'</div>').join('');
+ $('officialMultiRows').innerHTML=data.multiple.filter(r=>r.mode===mode&&[1,2].includes(r.type)).map(r=>'<div class="distance-card"><h3>多'+multiLabels[r.type-1]+'</h3><p class="small">'+(r.status==='ok'?'공식 반환 목록 '+r.rows.length+'명':'조회 실패')+'</p>'+(r.rows.length?'<div class="tablewrap"><table><thead><tr><th>순위</th><th>선수</th><th>기록</th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td>'+x.rank+'위</td><td>'+esc(x.name??'선수 미연결')+'</td><td>'+x.count+'개</td></tr>').join('')+'</tbody></table></div>':'<p>반환 기록 없음 또는 미확인</p>')+'</div>').join('');
 }
 // dashboard.js is loaded before app.js defines its $ helper.
 document.getElementById('officialMultiMode').addEventListener('change',renderTournamentRecords);
@@ -54,12 +54,10 @@ function renderParticipation(){
  const root=$('participationSummary'),note=$('participationNote'),top=$('participationTop'),meta=participationMeta,live=rankOrigin.startsWith('골프존');
  root.hidden=!live||!meta;
  if(!live||!meta){note.textContent='';top.innerHTML='';$('participationKpis').innerHTML='';return;}
- if(!participationReady()){$('participationKpis').innerHTML='';top.innerHTML='';note.textContent='전체 참여 횟수 검증 보류 · 참가자 수 또는 누적 라운드 합계 불일치, 필드 누락 가능 · 해당 통계는 사용하지 않습니다.';return;}
- const confirmed=ranked.slice().sort((a,b)=>b.roundCount-a.roundCount||a.name.localeCompare(b.name,'ko'));
- $('participationKpis').innerHTML=kpi('대회 누적 라운드',participationText(meta.total),'공식 대회 요약')+kpi('참가자 평균',fmt(meta.total/meta.joinCount,1)+'회','전체 대회 기준')+kpi('검증된 참여 횟수',confirmed.length+'/'+meta.joinCount+'명','스트로크 순위 API');
- note.textContent='스트로크 순위 API · 전체 대회 합계 일치 · 개별 참여 횟수 '+confirmed.length+'/'+meta.joinCount+'명 검증 완료';
- const leaders=confirmed.filter(r=>r.roundCount===confirmed[0].roundCount);
- top.innerHTML='<h3>최다 참가상</h3><p class="small">'+leaders.slice(0,5).map(r=>esc(r.name)).join(', ')+(leaders.length>5?' 외 '+(leaders.length-5)+'명':'')+' · '+leaders[0].roundCount+'회</p><div class="tablewrap"><table><thead><tr><th>참여 순위</th><th>참가자</th><th>누적 라운드</th></tr></thead><tbody>'+confirmed.filter(r=>1+confirmed.filter(x=>x.roundCount>r.roundCount).length<=5).map(r=>'<tr><td>'+(1+confirmed.filter(x=>x.roundCount>r.roundCount).length)+'위</td><td>'+esc(r.name)+'</td><td>'+r.roundCount+'회</td></tr>').join('')+'</tbody></table></div>';
+ if(!participationReady()){$('participationKpis').innerHTML='';top.innerHTML='';note.textContent='참여 기록 검증 보류 · 참가자 수 또는 참여 데이터 불일치 가능';return;}
+ $('participationKpis').innerHTML=kpi('공식 참가자',meta.joinCount+'명','공식 대회 요약')+kpi('확인된 참가자',ranked.length+'명','스트로크 순위 API');
+ note.textContent='공식 참가자 목록과 수신 인원 일치';
+ top.innerHTML='';
 }
 
 const rankColumns=[['rank','순위','asc'],['name','참가자','asc'],['score','상대타수','asc'],['avgDistance','평균 비거리','desc'],['fir','FIR','desc'],['gir','GIR','desc'],['putts','퍼트','asc'],['roundCount','참여 횟수','desc']];
@@ -132,9 +130,9 @@ function renderSnapshots(){
    news.push('<li><b>'+esc(r.name)+'</b> · '+parts.join(' / ')+'</li>');
   }
  }
- $('snapshotNews').innerHTML=!state.enabled||!ctx?'':!last?'<p>첫 유효 조회부터 기준 기록을 생성합니다.</p>':!prev?'<p>기준 기록 저장 완료. 이후 변경된 조회 결과와 비교합니다.</p>':'<div class="snapshot-period">'+snapshotDate(prev.at)+' → '+snapshotDate(last.at)+'</div>'+(diff?.rosterChanged?'<p class="small">관측 참가자 구성이 달라졌습니다. 상대 순위 및 타이틀은 표본 변화의 영향을 받을 수 있습니다.</p>':'')+'<ul class="snapshot-news">'+(news.join('')||'<li>확인된 변화 없음</li>')+'</ul>';
+ $('snapshotNews').innerHTML=!state.enabled||!ctx?'':!last?'<p>첫 유효 조회부터 기준 기록을 생성합니다.</p>':!prev?'<p>기준 기록 저장 완료. 이후 변경된 조회 결과와 비교합니다.</p>':'<div class="snapshot-period">'+snapshotDate(prev.at)+' → '+snapshotDate(last.at)+'</div>'+(diff?.rosterChanged?'<p class="small">관측 참가자 구성이 달라졌습니다. 상대 순위 및 타이틀은 표본 변화의 영향을 받을 수 있습니다.</p>':'')+'<p class="small">시상 기준 및 기록 분포 변화로 타이틀이 제외될 수도 있습니다.</p><ul class="snapshot-news">'+(news.join('')||'<li>확인된 변화 없음</li>')+'</ul>';
  const p=ms?.[+$('player').value],timeline=p&&ctx?Extras.playerTimeline(verifiedHistory,ctx.scope,p.player):[];
- $('playerSnapshotPanel').hidden=!state.enabled||!ctx||!p;
+ $('playerSnapshotPanel').hidden=!state.enabled||!ctx||!p;$('playerHistoryGroup').hidden=$('playerSnapshotPanel').hidden&&$('historyPanel').hidden;
  $('playerSnapshotNote').textContent='동일 표시 닉네임을 기준으로 비교한 저장된 관측값입니다. 실제 라운드 날짜·전체 경기 이력·동일인 여부를 보장하지 않습니다.';
  const showCounts=timeline.length>0&&timeline.every(x=>Number.isSafeInteger(x.row?.roundCount)&&x.row.roundCount>0),knownCounts=timeline.filter(x=>Number.isSafeInteger(x.row?.roundCount)&&x.row.roundCount>0);
  $('playerSnapshotRows').innerHTML=timeline.length?'<table><thead><tr><th>관측 시점</th><th>순위</th><th>대표타수</th>'+(showCounts?'<th>누적 참여</th>':'')+'<th>분석 타이틀</th></tr></thead><tbody>'+timeline.slice().reverse().map(x=>'<tr><td>'+snapshotDate(x.at)+'</td><td>'+(x.row?x.row.rank+'위':'미확인')+'</td><td>'+(x.row?sign(x.row.score):'—')+'</td>'+(showCounts?'<td>'+participationText(x.row.roundCount)+'</td>':'')+'<td>'+(x.row?x.row.titles.length+'개':'—')+'</td></tr>').join('')+'</tbody></table>':'<p>저장된 관측 기록 없음</p>';
@@ -614,5 +612,6 @@ function updateSelection(){
 }
 function dashboardData(){for(const id of ['toolbar','selectionBar','viewNav','views'])$(id).hidden=false;$('mode').dataset.kind=ds.kind;$('status').dataset.state='success';$('rankSearch').value='';showRank(ms.map(m=>({name:m.player,rank:m.officialRank??1+ms.filter(x=>x.total<m.total).length,score:m.total})).sort((a,b)=>a.rank-b.rank),ds.kind==='demo'?'가상 데이터 · 공식 순위 아님':ds.kind==='history'?'제공 이력의 최신 라운드 · 표본 순위':'분석 가능 대표 라운드 · 공식 순위가 없으면 표본 순위');updateSelection();switchView(activeView,false);}
 function startLive(){participationMeta=null;officialDistanceRanks=null;officialTournamentRecords=null;renderDistanceEvents();renderTournamentRecords();savePreference();resetMedia();resetTee();snapshotContext=null;ms=null;ds=null;holes=null;ranked=[];for(const id of ['rankPanel','toolbar','selectionBar','viewNav','views'])$(id).hidden=true;$('scope').textContent='';$('mode').textContent='조회 중';$('mode').dataset.kind='none';$('status').dataset.state='';$('rankSearch').value='';}
-function rankReceived(rows,meta){participationMeta=meta.participation??null;officialDistanceRanks=meta.distanceRanks??null;officialTournamentRecords=meta.tournamentRecords??null;$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명 / ${meta.roundCount??'미확인'}라운드` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
+function rankReceived(rows,meta){participationMeta=meta.participation??null;officialDistanceRanks=meta.distanceRanks??null;officialTournamentRecords=meta.tournamentRecords??null;$('mode').textContent='LIVE · 순위 수신';$('mode').dataset.kind='rank';$('scope').textContent=`${meta.eventName} · 첫 코스 · 공식 요약 ${meta.joinCount??'미확인'}명` ;showRank(rows,'골프존 순위 API · '+new Date().toLocaleTimeString('ko-KR'),true);}
 function initDashboard(){$('holeNasmoLoad').onclick=loadHoleVideos;$('holeNasmoVideo').addEventListener('play',()=>$('nasmoVideo').pause());$('nasmoVideo').addEventListener('play',()=>$('holeNasmoVideo').pause());$('holeNasmoVideo').addEventListener('error',()=>{if(!$('holeNasmoVideo').hidden&&holeVideoView)$('holeNasmoStatus').textContent='영상 재생 실패 · 원본 영상 접근 확인 필요';});$('clubSampleLoad').onclick=()=>loadSampleAnalysis('club');$('landingSampleLoad').onclick=()=>loadSampleAnalysis('landing');$('holeMapTee').onchange=()=>{if(holeDetailView){holeDetailView.mapTee=$('holeMapTee').value;renderHoleMap();}};$('holeShotSelect').onchange=()=>chooseShotHole(Number($('holeShotSelect').value));$('holeShotLoad').onclick=loadSelectedHole;$('scorecard').addEventListener('click',e=>{const b=e.target.closest('[data-shot-hole]');if(b)chooseShotHole(Number(b.dataset.shotHole),true);});initSchema();initSnapshots();$('nasmoLoad').onclick=loadNasmoList;$('courseLengthLoad').onclick=()=>{courseLengths=null;course();loadCourseLengths()};$('nasmoVideo').addEventListener('error',()=>{if(!$('nasmoVideo').hidden&&mediaView){mediaView.message='영상 재생 실패 · 원본 영상 접근 또는 형식 확인 필요';$('nasmoStatus').textContent=mediaView.message;}});$('teeLoad').onclick=loadSelectedTee;$('approachLoad').onclick=loadSelectedApproach;$('puttingLoad').onclick=loadSelectedPutting;$('reportLoad').onclick=loadSelectedReport;$('reportPrint').onclick=printPersonalReport;for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>switchView(b.dataset.view);$('rankSearch').oninput=renderRank;$('rankSort').onchange=()=>setRankSort($('rankSort').value);$('rankDirection').onchange=renderRank;$('rankReset').onclick=()=>setRankSort('rank');$('player').addEventListener('change',()=>{updateSelection();savePreference()});$('rival').addEventListener('change',savePreference);$('mode').dataset.kind='none';}
+
