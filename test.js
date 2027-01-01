@@ -80,3 +80,5 @@ console.log('6 R6 award distribution assertions passed');
 
 
 const distribution=G.scoreDistribution([mp,op]);a.equal(distribution.length,18);a.equal(distribution[0].counts.reduce((x,y)=>x+y,0),2);a.deepEqual(distribution[0].counts,[0,1,1,0,0]);a.deepEqual(G.scoreDistribution([]),[]);console.log('4 R7 score-distribution assertions passed');
+
+{const assert=require('node:assert/strict');const p={player:'A',holes:Array.from({length:18},(_,i)=>({score:i<3?2:0}))},others=['B','C'].map(player=>({player,holes:Array.from({length:18},()=>({score:0}))}));const c=Golf.consistency(p,[p,...others]);assert.equal(c.loss,6);assert.equal(c.top3,100);assert.ok(c.spread>0);assert.equal(Golf.consistency(p,[p]).top3,null);console.log('4 R9 loss and consistency assertions passed');}
