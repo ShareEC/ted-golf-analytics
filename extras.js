@@ -23,14 +23,28 @@ function cardRating(p,players){
 
 /* All ranks below are calculated sample ranks, not official tournament ranks. */
 function individualRankings(players,awards){
- const rows=players.map(p=>{const rating=cardRating(p,players),titles=root.Fun.playerAwards(p.player,awards),medals=[1,2,3].map(rank=>titles.filter(t=>t.rank===rank).length),ch=challenges(p),eligible=ch.filter(t=>t.done!==null).length,done=ch.filter(t=>t.done===true).length;return {player:p.player,overall:rating.overall===null?null:Math.round(rating.overall*10)/10,medals,titleCount:titles.length,eligible,done,challengeRank:null};});
+ const rows=players.map(p=>{const titles=root.Fun.playerAwards(p.player,awards),medals=[1,2,3].map(rank=>titles.filter(t=>t.rank===rank).length),ch=challenges(p),eligible=ch.filter(t=>t.done!==null).length,done=ch.filter(t=>t.done===true).length;return {player:p.player,medals,titleCount:titles.length,eligible,done,challengeRank:null};});
  const order=(a,b)=>a.player.localeCompare(b.player,'ko',{numeric:true});
  const ranked=(list,compare)=>{const sorted=list.slice().sort((a,b)=>compare(a,b)||order(a,b));return sorted.map((r,i)=>({...r,rank:i===0?1:compare(r,sorted[i-1])===0?1+sorted.filter(x=>compare(x,r)<0).length:i+1}));};
- const ability=ranked(rows.filter(r=>r.overall!==null),(a,b)=>b.overall-a.overall);
  const medalCompare=(a,b)=>b.medals[0]-a.medals[0]||b.medals[1]-a.medals[1]||b.medals[2]-a.medals[2];
  const titles=ranked(rows.filter(r=>r.titleCount>0),medalCompare);
  const challenge=ranked(rows.filter(r=>r.eligible===10),(a,b)=>b.done-a.done);
- return {ability,titles,challenge,rows};
+ return {titles,challenge,rows};
+}
+// R17: graph geometry model. Missing months always break segments, including a failed card.
+function seasonTrend(rows,key,betterHigh=false){
+ const points=rows.map((r,i)=>({index:i,label:r.label,value:Number.isFinite(r[key])?r[key]:null}));
+ const values=points.map(p=>p.value).filter(Number.isFinite);
+ if(!values.length)return {points,segments:[],ticks:[],min:null,max:null,betterHigh};
+ const lo=Math.min(...values),hi=Math.max(...values);
+ const step=Math.max(1,Math.ceil((hi-lo||2)/2));
+ let min=Math.floor(lo/step)*step,max=Math.ceil(hi/step)*step;
+ if(min===max){min-=step;max+=step;}
+ if(key==='rank'||key==='putts'||key==='distance')min=Math.max(key==='rank'?1:0,min);
+ if(max<=min)max=min+step;
+ const ticks=[min,max];if(max-min>=2){const mid=Math.round((min+max)/2);if(mid>min&&mid<max)ticks.splice(1,0,mid);}
+ const segments=[];for(let i=1;i<points.length;i++)if(points[i-1].value!==null&&points[i].value!==null)segments.push([i-1,i]);
+ return {points,segments,ticks,min,max,betterHigh};
 }
 function holeRanking(players,no){
  if(!Number.isInteger(no)||no<1||no>18)return [];
@@ -315,6 +329,6 @@ function holeVideoCandidates(shots,clips){
  const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
  return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
 }
-root.Extras={calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 
