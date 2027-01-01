@@ -35,10 +35,10 @@ function radarMarkup(axes){
  const n=axes.length,known=axes.filter(valid).length,full=known===n;
  const pt=(i,r)=>[160+r*Math.cos((i*360/n-90)*Math.PI/180),138+r*Math.sin((i*360/n-90)*Math.PI/180)];
  const poly=vals=>vals.map((v,i)=>pt(i,v).join(',')).join(' ');
- const grid=[20,40,60,80,100].map(v=>`<polygon points="${poly(Array(n).fill(v*.92))}" fill="none" stroke="#d6e3d8"/>`).join('');
- const labels=axes.map((a,i)=>{const [x,y]=pt(i,92),[lx,ly]=pt(i,118),missing=!valid(a);return `<line x1="160" y1="138" x2="${x}" y2="${y}" stroke="#d6e3d8"${missing?' class="radar-missing-axis"':''}/><text x="${lx}" y="${ly+4}" text-anchor="middle"${missing?' class="radar-missing-label"':''}>${esc(a.name.replace('(근사)',''))}${missing?`<tspan x="${lx}" dy="11" font-size="9">N/A</tspan>`:''}</text>`;}).join('');
- const edges=full?`<polygon class="radar-data-polygon" points="${poly(axes.map(a=>a.v*.92))}" fill="#39885d" fill-opacity=".22" stroke="#39885d" stroke-width="2"/>`:axes.map((a,i)=>{const j=(i+1)%n;if(!valid(a)||!valid(axes[j]))return '';return `<path class="radar-data-edge" d="M${pt(i,a.v*.92).join(' ')} L${pt(j,axes[j].v*.92).join(' ')}" fill="none" stroke="#39885d" stroke-width="2" stroke-linecap="round"/>`;}).join('');
- const dots=axes.map((a,i)=>{if(!valid(a))return '';const [x,y]=pt(i,a.v*.92);return `<circle cx="${x}" cy="${y}" r="4" fill="#186344"/>`;}).join('');
+ const grid=[20,40,60,80,100].map(v=>`<polygon points="${poly(Array(n).fill(v*.92))}" fill="none" stroke="var(--line-strong)"/>`).join('');
+ const labels=axes.map((a,i)=>{const [x,y]=pt(i,92),[lx,ly]=pt(i,118),missing=!valid(a);return `<line x1="160" y1="138" x2="${x}" y2="${y}" stroke="var(--line-strong)"${missing?' class="radar-missing-axis"':''}/><text x="${lx}" y="${ly+4}" text-anchor="middle"${missing?' class="radar-missing-label"':''}>${esc(a.name.replace('(근사)',''))}${missing?`<tspan x="${lx}" dy="11" font-size="9">N/A</tspan>`:''}</text>`;}).join('');
+ const edges=full?`<polygon class="radar-data-polygon" points="${poly(axes.map(a=>a.v*.92))}" fill="var(--fairway)" fill-opacity=".22" stroke="var(--fairway)" stroke-width="2"/>`:axes.map((a,i)=>{const j=(i+1)%n;if(!valid(a)||!valid(axes[j]))return '';return `<path class="radar-data-edge" d="M${pt(i,a.v*.92).join(' ')} L${pt(j,axes[j].v*.92).join(' ')}" fill="none" stroke="var(--fairway)" stroke-width="2" stroke-linecap="round"/>`;}).join('');
+ const dots=axes.map((a,i)=>{if(!valid(a))return '';const [x,y]=pt(i,a.v*.92);return `<circle cx="${x}" cy="${y}" r="4" fill="var(--fairway)"/>`;}).join('');
  const note=full?'':known?`<p class="small radar-note">유효 지표 ${known}/${n} · N/A는 미확인 · 결측 구간은 연결하지 않음</p>`:'<p class="small radar-note">비교 가능한 능력치 데이터 부족</p>';
  return `<svg viewBox="0 0 320 280" role="img" aria-label="항목별 백분위 (유효 ${known}/${n})">${grid}${labels}${edges}${dots}</svg>`+note+axes.map(a=>`<div class="barline${valid(a)?'':' radar-missing-bar'}"><small>${esc(a.name)}</small><div class="bar">${valid(a)?`<i style="width:${a.v}%"></i>`:''}</div><small title="유효 선수 ${a.n}명">${valid(a)?fmt(a.v,0):'—'}</small></div>`).join('');
 }
@@ -111,7 +111,7 @@ $('courseSort').onchange=()=>{if(holes&&ms)course()};
 $('eventSelect').value=currentEventId;
 $('eventSelect').onchange=()=>{const next=resolveTedEvent($('eventSelect').value);const url=new URL(location.href);url.searchParams.set('event',next);location.assign(url.href);};
 $('officialEventLink').href='https://www.golfzon.com/tournament/glf/view?wtm_code='+currentEventId;
-$('eventContext').textContent=currentEvent.label+' · 대회 번호 '+currentEventId;renderEventCourse();
+$('eventContext').textContent='대회 #'+currentEventId;renderEventCourse();
 $('courseInfoNotice').textContent=currentEvent.courseId?'기존 대회 코스 전장 연결 정보 확인됨':'신규 대회: 홀별 샷 목록은 사용 가능하며, 코스 전장은 전·후반 코스명과 Par 검증 후 표시합니다. 샷맵 좌표 보정은 별도 검증 전 보류합니다.';
 $('holeShotSelect').replaceChildren(...Array.from({length:18},(_,i)=>new Option((i+1)+'H'+(excludedShotHole(i+1)?' · 카드만':''),String(i+1))));
 $('schemaHole').replaceChildren(...Array.from({length:18},(_,i)=>i+1).filter(n=>!excludedShotHole(n)).map(n=>new Option(n+'H',String(n))));
