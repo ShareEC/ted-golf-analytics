@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="#0d3b2b" name="theme-color"/>
-<title>TED Golf Analytics v1.0.0-rc.13</title>
+<title>TED Golf Analytics v1.0.0-rc.14</title>
 <style>
 /* ============================================================
    TED Golf Analytics: "yardage book" theme
@@ -737,6 +737,193 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
   .podium-grid{grid-template-columns:1fr}
  }
 }
+
+/* R14: original charcoal monitoring-board layout; independent panels and compact controls. */
+@media screen{
+ :root{--monitor-accent:#247f70;--monitor-blue:#377eb1;--monitor-gold:#d1993f;--monitor-grid:#dbe3e4}
+ html[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#10161d;--surface:#1a232d;--surface-2:#202d38;--ink:#e5edf1;
+  --ink-2:#c5d2db;--muted:#98aab9;--line:#33434f;--line-strong:#485b69;
+  --course-950:#101820;--course-900:#194b49;--course-800:#286b65;--course-700:#2f826e;
+  --fairway:#46bd94;--fairway-ink:#72ddb6;--fairway-tint:#1b3835;
+  --bogey:#e48a65;--bogey-ink:#ffb296;--bogey-tint:#442e2d;
+  --water:#63a8e7;--water-ink:#9bc9fa;--water-tint:#243b52;
+  --flag:#dab96b;--flag-ink:#f2d584;--flag-tint:#3f3627;
+  --bar:#579bbd;--heat-good:#22614d;--heat-bad:#884b37;--heat-mid:#25313b;
+  --on-dark:#d2e0e4;--on-dark-2:#afc3cd;--monitor-accent:#5ecbb0;--monitor-blue:#64a9e4;
+  --monitor-gold:#e9b764;--monitor-grid:#344650;--r-lg:5px;--r-md:4px;--r-sm:3px
+ }
+ body{font-size:13px;line-height:1.45}
+ .masthead,body:has(#views:not([hidden])) .masthead{background:#172832;border-color:#354752}
+ .masthead-inner{max-width:none;min-height:49px;padding:7px 18px;gap:10px}
+ .brand-mark{background:#5ecbb0;color:#12242c;border-radius:4px;padding:6px 7px;font-size:14px}
+ .masthead h1,body:has(#views:not([hidden])) .masthead h1{font-size:18px;font-weight:680}
+ .masthead-links{gap:12px;align-items:center}
+ #themeToggle{min-height:27px;border-radius:4px;padding:4px 8px;background:#223640;color:#dce7eb;border-color:#435864;font-size:11px}
+ .masthead-links a{font-size:11px}
+ main{max-width:1700px;padding:12px 16px 30px}
+ .panel,.monitor-panel{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:12px 14px;box-shadow:none;min-width:0}
+ .panel{margin-bottom:10px}
+ .monitor-panel h2,.monitor-panel h3,h2,.detail-title{font-size:14px;line-height:1.4;font-weight:650;letter-spacing:0;margin-bottom:10px}
+ .sectionhead{margin-bottom:8px;gap:6px 10px}
+ .sectionhead h2,.sectionhead h3{margin:0}
+ .small,small{font-size:11px;line-height:1.4}
+ button,select,input[type=search],textarea{border-radius:4px;min-height:30px;font-size:12px}
+ button{padding:5px 9px}select{padding-top:5px;padding-bottom:5px}
+ textarea{background:var(--surface-2);color:var(--ink);border:1px solid var(--line-strong)}
+ html[data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23aabfc9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+ html[data-theme=dark] .searchlabel input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5' fill='none' stroke='%23aabfc9' stroke-width='2'/%3E%3Cpath d='m16 16 4 4' stroke='%23aabfc9' stroke-width='2'/%3E%3C/svg%3E")}
+ #dataPanel,body:has(#views:not([hidden])) #dataPanel{padding:8px 12px;margin-bottom:8px;border-radius:5px}
+ #dataPanel .data-head{gap:8px}#dataPanel #live{min-height:31px;padding:5px 12px;border-radius:4px}
+ .event-picker select{min-width:157px;font-size:13px}.event-picker label{font-size:12px}
+ #eventContext{font-size:11px}
+ #mode{font-size:11px;padding:4px 8px}
+ html[data-theme=dark] #mode[data-kind=none]{background:#263744;color:var(--muted)}
+ #dataPanel #status{margin-top:5px;padding:5px 8px;font-size:11px}
+ #dataPanel #status[data-state=success]{padding:2px 0;background:transparent}
+ #eventCourseInfo{margin:3px 0 0;font-size:11px}
+ #dataPanel .source-meta{margin-top:2px}#dataPanel .source-meta summary{min-height:20px;font-size:11px}
+ #dataPanel #sourceTools{margin-top:6px}
+ html[data-theme=dark] #dataPanel #fieldAuditPanel{background:var(--surface-2);border-color:var(--line);padding:6px 10px}
+ html[data-theme=dark] #dataPanel #fieldAuditPanel p{color:var(--muted)}
+ #dataPanel #fieldAuditPanel summary{min-height:24px;font-size:12px}
+ .toolbar{top:5px;padding:3px 6px;margin-bottom:8px;border-radius:5px;box-shadow:none;background:var(--surface)}
+ #selectionBar{padding:2px 5px}#selectionBar select{min-height:30px}
+ .viewnav button{min-height:34px;border-radius:4px;font-size:12px;padding:6px 12px}
+ .viewnav button[aria-pressed=true],.viewnav button[aria-pressed=true]:hover:not(:disabled){background:var(--fairway-tint);color:var(--fairway-ink);box-shadow:inset 0 -2px 0 var(--monitor-accent)}
+ .viewnav button[aria-pressed=true] .icon{color:var(--monitor-accent)}
+ html[data-theme=dark] .empty-dashboard{background:var(--surface);border-color:var(--line)}
+ .empty-dashboard{min-height:130px;border-radius:5px}
+ /* Twelve-column board: top stats, main table + distribution charts, independent official panels. */
+ main>#rankPanel{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;align-items:start;padding:0;border:0;background:none;box-shadow:none;margin-bottom:8px}
+ main>#rankPanel[hidden]{display:none!important}
+ #overviewKpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+ #overviewKpis .kpi{position:relative;border:1px solid var(--line);border-radius:5px;background:var(--surface);padding:10px 14px;min-height:94px;box-shadow:none}
+ #overviewKpis .kpi span:first-child{font-size:12px;font-weight:600}
+ #overviewKpis .kpi b{font-size:clamp(25px,2.5vw,34px);letter-spacing:-.5px;margin:4px 0;color:var(--monitor-accent)}
+ #overviewKpis .kpi:nth-child(3) b{color:var(--monitor-gold)}
+ #overviewKpis .kpi:nth-child(4) b{color:var(--monitor-blue)}
+ #overviewKpis .kpi span:last-child{font-size:10.5px}
+ #rankMain{grid-column:span 8;min-width:0;min-height:100%}
+ #overviewCharts{grid-column:span 4;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+ #overviewCharts .monitor-panel{padding:11px 12px;min-width:0}
+ #overviewCharts .monitor-panel h2{font-size:13px;margin:0 0 8px}
+ #rankPanel #rankRows{max-height:440px}
+ #rankPanel .analysis-filters{gap:6px;margin:6px 0 9px}
+ #rankPanel .analysis-filters label{font-size:11px;gap:4px}
+ #rankPanel .analysis-filters .searchlabel{flex:1 1 180px}
+ #rankMain>p.small{margin:3px 0 7px}
+ #rankPanel > section{grid-column:1/-1;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:12px 14px;min-width:0}
+ .monitor-histogram{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;height:122px;background:repeating-linear-gradient(to top,transparent 0,transparent 28px,var(--monitor-grid) 29px,var(--monitor-grid) 30px);border-bottom:1px solid var(--line)}
+ .hist-column{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;gap:4px}
+ .hist-track{height:96px;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}
+ .hist-track span{font-size:11px;color:var(--ink-2);font-weight:650;font-variant-numeric:tabular-nums}
+ .hist-bar{width:57%;max-width:34px;display:block;background:var(--monitor-blue);border-radius:2px 2px 0 0;min-height:0;flex-shrink:1}
+ .hist-0,.hist-1{background:var(--monitor-accent)}.hist-4,.hist-5{background:var(--monitor-gold)}
+ .hist-label{font-size:10px;color:var(--muted);white-space:nowrap;line-height:1.4}
+ .chart-meta{display:block;font-size:10.5px;color:var(--muted);margin-top:6px}
+ .chart-empty{min-height:64px;display:grid;place-items:center}
+ .monitor-bars{display:grid;gap:6px}
+ .monitor-bar-row{display:grid;grid-template-columns:minmax(48px,80px) minmax(50px,1fr) 63px;gap:8px;align-items:center;min-height:20px}
+ .monitor-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--ink-2)}
+ .monitor-bar-track{height:9px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;border-radius:2px}
+ .monitor-bar-track i{display:block;height:100%;background:var(--monitor-blue)}
+ .monitor-bar-row b{text-align:right;font-size:11px;font-variant-numeric:tabular-nums;color:var(--ink)}
+ .tablewrap{border-radius:4px;background:var(--surface)}
+ table{font-size:12px}
+ th,td{padding:6px 9px}
+ #rankRows td{padding:6px 8px}
+ #rankRows button:not(.rank-sort-button){font-size:11px;padding:4px 8px;border-radius:4px;min-height:25px}
+ th{font-size:11px;background:var(--surface-2);color:var(--ink-2)}
+ html[data-theme=dark] tbody tr:hover,html[data-theme=dark] tbody tr:hover>td,html[data-theme=dark] #heat tr:hover>td:first-child{background:#253541}
+ html[data-theme=dark] #rankRows tr[data-rank="1"] .rankno{background:#3d4b38;color:#f0d58e}
+ html[data-theme=dark] #rankRows tbody tr:nth-child(-n+3) .rankno{background:var(--surface-2);color:var(--fairway-ink)}
+ html[data-theme=dark] .player-avatar,html[data-theme=dark] .player-avatar img{background:#28404d;color:#a4e3d0}
+ html[data-theme=dark] .bar{background:var(--surface-2)}
+ html[data-theme=dark] .hero{background:var(--fairway-tint);border-color:var(--line)}
+ html[data-theme=dark] .putt-risk td{background:var(--bogey-tint)!important;color:var(--bogey-ink)}
+ html[data-theme=dark] .podium-card{background:var(--surface-2);border-color:var(--line)}
+ html[data-theme=dark] .detail-panel>summary{color:var(--ink-2)}
+ .grid{margin:8px 0;gap:0;border-radius:4px}
+ .kpi{padding:10px 12px}.kpi b{font-size:23px}
+ .detail-panel:not([open]){padding:7px 12px;margin-bottom:10px}
+ .detail-panel>summary{min-height:27px;gap:7px}
+ .detail-panel .detail-body{margin-top:9px}
+ #awardsPanel .podium-grid{max-height:none;gap:7px}
+ .podium-card{padding:10px;border-radius:4px}
+ /* Player panels: KPI top + two independent chart/metric panels + full-width scorecard. */
+ #myPlayer{padding:0;border:0;background:none;box-shadow:none;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:8px}
+ #myPlayer>h2{grid-column:1/-1;margin:0;font-size:15px}
+ #character{grid-column:1/-1;margin:0}
+ #character .hero{padding:9px 12px;display:flex;flex-direction:row;align-items:center;gap:12px;border-radius:5px;flex-wrap:wrap}
+ #character .hero b{font-size:17px;margin:0}
+ #radarPanel{grid-column:1;min-width:0}
+ #roundMetricPanel{grid-column:2;min-width:0}
+ #radar svg{max-height:230px;margin:0 auto 4px}
+ #scorecardPanel,#holeShotPanel{grid-column:1/-1}
+ #holeShotPanel{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:10px 12px;margin:0}
+ #personalQuick{grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px}
+ #personalQuick>.kpi{background:var(--surface-2);border-radius:4px}
+ #personalQuick>.kpi b{font-size:25px;color:var(--monitor-accent)}
+ #personalQuickName{font-size:20px}
+ .personal-identity .player-avatar{width:35px;height:35px;font-size:15px}
+ .quick-links{padding-top:7px;margin-top:7px;gap:4px}
+ .quick-links button{font-size:11px;min-height:29px;padding:4px 8px;color:var(--fairway-ink);border-radius:4px}
+ .course-layout{gap:12px}
+ .holebars{--plot:160px}
+ #analysisCatalog{margin:9px 0 0;border-radius:4px}
+ footer{padding:10px 0 0;font-size:10px}
+ @media(min-width:1100px){
+  #view-overview,#view-personal,#view-compare,#view-course{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 8px;align-items:start}
+  #view-overview>.panel{grid-column:span 6}
+  #view-overview>#individualRankPanel{grid-column:span 4}
+  #view-overview>#awardsPanel{grid-column:span 8}
+  #view-overview>#awardsPanel .podium-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-personal>.panel{grid-column:span 4}
+  #view-personal>:is(#personalQuickPanel,#myPlayer,#reportPanel,#playerHistoryGroup,#schemaPanel,#calibrationPanel,#rankSimulationPanel){grid-column:1/-1}
+  #view-personal>#personalAnalysis{grid-column:span 7}
+  #view-personal>#personalCourse{grid-column:span 5}
+  #view-personal>#nasmoPanel{grid-column:span 6}
+  #view-personal>#personalAwardsPanel{grid-column:span 6}
+  #view-compare>#rivalPanel{grid-column:1/-1}
+  #view-compare>#rivalRecommendations{grid-column:1/-1}
+  #view-course>.panel{grid-column:span 6}
+  #view-course>:is(#coursePanel,#heatPanel,#scoreDistributionPanel){grid-column:1/-1}
+ }
+ @media(max-width:1099px){
+  #rankMain,#overviewCharts{grid-column:1/-1}
+  #overviewCharts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+ @media(max-width:760px){
+  main{padding:8px 8px 82px}
+  .masthead-inner{min-height:46px;padding:6px 10px}
+  .masthead h1,body:has(#views:not([hidden])) .masthead h1{font-size:15px}
+  .brand-mark{font-size:12px}
+  .masthead-links{gap:7px}
+  .masthead-links a{font-size:10px}
+  #themeToggle{font-size:10px;padding:3px 5px;min-height:26px}
+  #dataPanel,body:has(#views:not([hidden])) #dataPanel{padding:8px}
+  .panel,.monitor-panel{padding:10px 9px}
+  .panel{margin-bottom:8px}
+  #overviewKpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #overviewKpis .kpi{min-height:74px;padding:8px 10px}
+  #overviewKpis .kpi b{font-size:23px}
+  #overviewCharts{grid-template-columns:1fr;gap:6px}
+  #rankPanel{gap:6px}
+  #rankPanel #rankRows{max-height:52vh}
+  #myPlayer{grid-template-columns:minmax(0,1fr);gap:6px}
+  #radarPanel,#roundMetricPanel{grid-column:1/-1}
+  #selectionBar{background:var(--surface);border-radius:4px;padding:5px 8px;min-height:43px}
+  .viewnav{background:var(--surface);border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+  .viewnav button{font-size:10px;min-height:47px;padding:4px 1px}
+  .viewnav button[aria-pressed=true],.viewnav button[aria-pressed=true]:hover:not(:disabled){background:var(--fairway-tint);color:var(--fairway-ink)}
+  .viewnav button[aria-pressed=true] .icon{color:var(--monitor-accent)}
+  #personalQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #personalQuick>.kpi b{font-size:22px}
+  .podium-grid{grid-template-columns:1fr}
+ }
+}
 </style>
 </head>
 <body>
@@ -749,7 +936,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.6v.01" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></symbol>
 </defs>
 </svg>
-<header class="masthead"><div class="masthead-inner"><div class="masthead-copy"><div class="brand-mark" aria-hidden="true"><span>TED</span></div><h1>Golf Analytics</h1></div><div class="masthead-links"><a id="officialEventLink" href="https://www.golfzon.com/tournament/glf/view?wtm_code=1354834" rel="noopener noreferrer" target="_blank">골프존 대회 ↗</a></div></div></header>
+<header class="masthead"><div class="masthead-inner"><div class="masthead-copy"><div class="brand-mark" aria-hidden="true"><span>TED</span></div><h1>Golf Analytics</h1></div><div class="masthead-links"><button type="button" id="themeToggle" aria-label="대시보드 테마 변경" aria-pressed="true">라이트 모드</button><a id="officialEventLink" href="https://www.golfzon.com/tournament/glf/view?wtm_code=1354834" rel="noopener noreferrer" target="_blank">골프존 ↗</a></div></div></header>
 <main>
 <section class="panel" id="dataPanel">
 <div class="data-head"><div class="event-picker"><label for="eventSelect">대회</label><select id="eventSelect"><option value="1354834">2027년 1월 TED</option><option value="1340303">2026년 12월 TED</option></select></div><span id="eventContext" class="small"></span><span class="mode" id="mode">연결 준비</span><button class="primary" id="live" type="button">새로고침</button></div>
@@ -764,10 +951,10 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <nav aria-label="분석 메뉴" class="viewnav" hidden="" id="viewNav"><button aria-pressed="true" data-view="overview" type="button"><svg aria-hidden="true" class="icon"><use href="#i-overview"></use></svg>대회 현황</button><button aria-pressed="false" data-view="personal" type="button"><svg aria-hidden="true" class="icon"><use href="#i-personal"></use></svg>내 기록</button><button aria-pressed="false" data-view="compare" type="button"><svg aria-hidden="true" class="icon"><use href="#i-compare"></use></svg>라이벌 비교</button><button aria-pressed="false" data-view="course" type="button"><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>코스 분석</button></nav>
 </div>
 <section class="panel" hidden="" id="rankPanel">
-<div class="dashboard-kpis" id="overviewKpis" aria-label="대회 요약"></div><div class="sectionhead"><h2>참가자 순위</h2><span class="small" id="rankCount"></span></div>
+<div class="dashboard-kpis" id="overviewKpis" aria-label="대회 요약"></div><div class="monitor-panel" id="rankMain"><div class="sectionhead"><h2>참가자 순위</h2><span class="small" id="rankCount"></span></div>
 <p class="small" id="rankNote"></p>
 <div class="analysis-filters"><label class="searchlabel">참가자 검색 <input id="rankSearch" placeholder="닉네임으로 검색" type="search"/></label><label>정렬 <select id="rankSort"><option value="rank">대회 순위</option><option value="name">참가자 이름</option><option value="score">상대타수</option><option value="avgDistance">평균 비거리</option><option value="fir">FIR</option><option value="gir">GIR</option><option value="putts">퍼트 수</option><option value="roundCount" hidden disabled>참여 횟수</option></select></label><label>방향 <select id="rankDirection"><option value="asc">오름차순 ▲</option><option value="desc">내림차순 ▼</option></select></label><button id="rankReset" type="button">순위순 초기화</button></div><p class="small">열 제목 클릭으로 정렬 · 공식 순위 유지 · 누락값은 마지막</p>
-<div class="tablewrap" id="rankRows"></div>
+<div class="tablewrap" id="rankRows"></div></div><aside id="overviewCharts" aria-label="대회 분포"><section class="monitor-panel"><h2>상대타수 분포</h2><div id="scoreHistogram"></div></section><section class="monitor-panel"><h2>평균 비거리 TOP 5</h2><div id="distanceLeaders"></div></section></aside>
 <section id="participationSummary" hidden><h3>대회 참여 현황</h3><div class="grid" id="participationKpis"></div><p id="participationNote" class="small"></p><div id="participationTop"></div></section><section id="officialRecordsPanel" hidden><h3>대회 공식 특별 기록</h3><h4 id="officialHoleCount">홀인원</h4><p class="small" id="officialHoleNote"></p><div id="officialHoleRows"></div><div class="sectionhead"><h3>공식 다기록 순위</h3><label>범위 <select id="officialMultiMode"><option value="accumulation">대회 누적</option><option value="best">베스트</option></select></label></div><p class="small">공식 API 반환 순위만 표시 · 미등재는 0이 아닙니다.</p><div id="officialMultiRows" class="distance-ranks"></div></section><section id="officialDistancePanel" hidden><h3>공식 롱기 · 니어 순위</h3><p class="small">공식 지정 측정 홀 기준 · 대표 라운드 최대 비거리와 별개</p><div id="officialDistanceRanks" class="distance-ranks"></div></section>
 </section>
 <div hidden="" id="views">
@@ -781,7 +968,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 </div>
 <div class="view" data-page="personal" hidden="" id="view-personal">
 <section class="panel" id="personalQuickPanel"><div class="sectionhead"><div><div class="personal-identity"><div id="personalAvatar"></div><h2 id="personalQuickName">선택 선수</h2></div><p class="small" id="personalQuickDate"></p></div></div><div class="grid" id="personalQuick"></div><div id="personalDistancePanel" hidden><h3>공식 롱기 · 니어 기록</h3><div class="grid" id="personalDistanceRows"></div><p class="small">공식 반환 목록에 없는 선수의 거리나 순위를 추정하지 않습니다.</p></div><nav class="quick-links" aria-label="개인 기록 바로가기"><button type="button" data-jump-panel="scorecard">스코어카드</button><button type="button" data-jump-panel="holeShotPanel">홀별 샷</button><button type="button" data-jump-panel="teePanel">티샷</button><button type="button" data-jump-panel="approachPanel">어프로치</button><button type="button" data-jump-panel="puttingPanel">퍼팅</button></nav></section>
-<section class="panel" id="myPlayer"><h2>나의 플레이 스타일</h2><div id="character"></div><div id="radar"></div><div id="profile"></div><div id="scorecard"></div><details id="holeShotPanel" class="hole-shot-panel"><summary>홀별 타격 상세 기록</summary><div class="controls"><label>선택 홀 <select id="holeShotSelect"><option value="1">1H</option><option value="2">2H</option><option value="3">3H</option><option value="4">4H</option><option value="5">5H</option><option value="6">6H</option><option value="7">7H · 카드만</option><option value="8">8H</option><option value="9">9H</option><option value="10">10H</option><option value="11">11H</option><option value="12">12H</option><option value="13">13H</option><option value="14">14H</option><option value="15">15H · 카드만</option><option value="16">16H</option><option value="17">17H</option><option value="18">18H</option></select></label><button type="button" id="holeShotLoad" class="primary" disabled>선택 홀 샷 조회</button></div><div id="holeShotSummary"></div><p id="holeShotStatus" role="status" aria-live="polite" class="small"></p><div id="holeShotRows"></div><section id="holeMapPanel" hidden><h3>홀별 샷맵 · 도달 위치</h3><p class="small">원본 샷맵의 홀별 좌표 보정값을 사용한 근사 투영입니다. 블랙·화이트·레드는 표시 기준이며 실제 사용 티는 확인되지 않았습니다. 연결선은 도달 지점 사이의 직선으로 실제 공의 비행 궤적이나 구질을 나타내지 않습니다.</p><div id="holeMapControls" class="controls" hidden><label>기준 티 <select id="holeMapTee"><option value="black">블랙</option><option value="white">화이트</option><option value="red">레드</option></select></label><span class="small">전체 샷 표시 · 배경 자동 적용</span></div><p class="small" id="holeMapStatus" role="status" aria-live="polite"></p><div id="holeMapBody"></div><p class="small">누락되거나 지도 범위 밖의 좌표는 제외하고 결측 구간은 연결하지 않습니다. 좌표 단위와 정확도는 실제 데이터로 검증되지 않았습니다. 코스 배경은 자동 조회하며 불러오지 못하면 좌표 격자만 표시합니다.</p></section><section id="holeNasmoPanel" hidden><h3>이 홀의 나스모 영상</h3><p class="small">동일 홀의 영상만 확인합니다. 거리 유사 후보는 캐리와 샷 이동 거리의 근사 비교일 뿐 실제 타격 대응이 아닙니다. 후보가 모호하면 미확인으로 표시합니다.</p><button type="button" id="holeNasmoLoad" disabled>이 홀 영상 확인</button><p class="small" id="holeNasmoStatus" role="status" aria-live="polite"></p><div id="holeNasmoRows"></div><p id="holeNasmoInfo" class="small"></p><video id="holeNasmoVideo" playsinline controls preload="none" hidden></video></section></details></section>
+<section class="panel" id="myPlayer"><h2>플레이 분석</h2><div id="character"></div><section class="monitor-panel" id="radarPanel"><h3>능력치 백분위</h3><div id="radar"></div></section><section class="monitor-panel" id="roundMetricPanel"><h3>라운드 지표</h3><div id="profile"></div></section><section class="monitor-panel" id="scorecardPanel"><div id="scorecard"></div></section><details id="holeShotPanel" class="hole-shot-panel"><summary>홀별 타격 상세 기록</summary><div class="controls"><label>선택 홀 <select id="holeShotSelect"><option value="1">1H</option><option value="2">2H</option><option value="3">3H</option><option value="4">4H</option><option value="5">5H</option><option value="6">6H</option><option value="7">7H · 카드만</option><option value="8">8H</option><option value="9">9H</option><option value="10">10H</option><option value="11">11H</option><option value="12">12H</option><option value="13">13H</option><option value="14">14H</option><option value="15">15H · 카드만</option><option value="16">16H</option><option value="17">17H</option><option value="18">18H</option></select></label><button type="button" id="holeShotLoad" class="primary" disabled>선택 홀 샷 조회</button></div><div id="holeShotSummary"></div><p id="holeShotStatus" role="status" aria-live="polite" class="small"></p><div id="holeShotRows"></div><section id="holeMapPanel" hidden><h3>홀별 샷맵 · 도달 위치</h3><p class="small">원본 샷맵의 홀별 좌표 보정값을 사용한 근사 투영입니다. 블랙·화이트·레드는 표시 기준이며 실제 사용 티는 확인되지 않았습니다. 연결선은 도달 지점 사이의 직선으로 실제 공의 비행 궤적이나 구질을 나타내지 않습니다.</p><div id="holeMapControls" class="controls" hidden><label>기준 티 <select id="holeMapTee"><option value="black">블랙</option><option value="white">화이트</option><option value="red">레드</option></select></label><span class="small">전체 샷 표시 · 배경 자동 적용</span></div><p class="small" id="holeMapStatus" role="status" aria-live="polite"></p><div id="holeMapBody"></div><p class="small">누락되거나 지도 범위 밖의 좌표는 제외하고 결측 구간은 연결하지 않습니다. 좌표 단위와 정확도는 실제 데이터로 검증되지 않았습니다. 코스 배경은 자동 조회하며 불러오지 못하면 좌표 격자만 표시합니다.</p></section><section id="holeNasmoPanel" hidden><h3>이 홀의 나스모 영상</h3><p class="small">동일 홀의 영상만 확인합니다. 거리 유사 후보는 캐리와 샷 이동 거리의 근사 비교일 뿐 실제 타격 대응이 아닙니다. 후보가 모호하면 미확인으로 표시합니다.</p><button type="button" id="holeNasmoLoad" disabled>이 홀 영상 확인</button><p class="small" id="holeNasmoStatus" role="status" aria-live="polite"></p><div id="holeNasmoRows"></div><p id="holeNasmoInfo" class="small"></p><video id="holeNasmoVideo" playsinline controls preload="none" hidden></video></section></details></section>
 <section class="panel" id="personalAnalysis"><h2>나의 대회 경쟁력</h2><p class="small">본인 제외 참가자 평균 비교 · 유효 2명 이상</p><div id="personalSummary"></div><div class="tablewrap" id="peerMetrics"></div><p class="small">초록 우세 · 빨강 열세 · 비율 차이는 %p · 퍼트는 도달 위치 영향</p></section>
 <section class="panel" id="personalCourse"><h2>나의 18홀 공략 노트</h2><p class="small">내 타수 − 타인 평균 · 음수 우수 / 양수 열세 · 원인·예측 아님</p><div id="holeInsights"></div><h3>다음 라운드 점검 우선순위</h3><div id="practiceGoals"></div><p class="small">각 항목은 중복될 수 있으므로 예상 절감 타수로 합산하지 않습니다.</p><h3>나의 시그니처 홀</h3><p class="small">다른 유효 참가자 평균보다 우수한 홀 중 공동 순위 우선, 평균 타수 이득 순으로 최대 3개 선정합니다. 최소 3명 필요.</p><div id="signatureHoles"></div></section>
 <details class="panel detail-panel" id="teePanel"><summary><span class="detail-title">드라이버 · 티샷 및 샷 통계</span></summary><div class="detail-body"><div id="teeSummary"></div><p class="small">골프존 스코어카드의 집계 비거리와 FIR을 먼저 표시합니다. 상세는 Par 4·5 첫 샷을 티샷으로 분석하며 드라이버 사용 여부는 확인할 수 없습니다. 기존 12월 대회에서 확인한 7·15홀만 상세 표본에서 제외합니다. 신규 대회는 원본 목록 응답을 검증하여 분석합니다.</p><div class="controls"><button type="button" id="teeLoad" class="primary" disabled>홀별 티샷 조회</button></div><p class="small" id="teeStatus" role="status" aria-live="polite"></p><div id="teeDetails"></div><p class="small">거리 2m 미만은 거리 통계에서 제외합니다. 지면이 확인되지 않은 홀은 비율 분모에서 제외합니다. 좌우 편차, 캐리 거리, 실제 클럽 종류는 확인할 수 없어 제공하지 않습니다. 상세 조회는 선택 선수에 한해 실행되며 샷 결과와 식별정보는 브라우저 메모리에만 유지합니다.</p><details class="detail-panel" id="clubSamplePanel"><summary><span class="detail-title">클럽 · 샷 결과 통계</span></summary><div class="detail-body"><h3>나스모 클럽별 캐리</h3><p class="small">골프존 나스모에 기록된 클럽 종류와 캐리만 집계합니다. 영상 등록 표본은 전체 타격을 대표하지 않으며, 실제 구질 필드와 클럽별 적중률은 미확인입니다.</p><div class="controls"><button type="button" id="clubSampleLoad" class="primary" disabled>클럽 통계 조회</button></div><p id="clubSampleStatus" class="small" role="status" aria-live="polite"></p><div id="clubSampleResult"></div><h3>도달 지면 분포</h3><p class="small">샷 목록의 첫 기록·후속 기록 및 전체 도달 지면을 별도로 집계합니다. 나스모 클럽과 개별 샷은 아직 정확히 매칭하지 않습니다.</p><div class="controls"><button type="button" id="landingSampleLoad" class="primary" disabled>도달 지면 분석</button></div><p id="landingSampleStatus" class="small" role="status" aria-live="polite"></p><div id="landingSampleResult"></div></div></details></div></details>
@@ -832,10 +1019,10 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <tr><td>코스 전장/샷맵</td><td>티별 전장·도달 지점 투영</td><td>검증된 코스 ID·좌표 보정 필요</td></tr>
 <tr><td>확인 보류</td><td>정확한 구질·스핀·볼스피드·발사각·클럽별 적중률·전체 라운드 이력</td><td>공식 필드·단위·전체성 확인 필요</td></tr>
 </tbody></table></div></div></details>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.13 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.14 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
 <div id="printReport" aria-hidden="true"></div>
-<script src="metrics.js?v=20270101-dashboard-r13"></script><script src="api.js?v=20270101-dashboard-r13"></script><script src="fun.js?v=20270101-dashboard-r13"></script><script src="extras.js?v=20270101-dashboard-r13"></script><script src="extra-ui.js?v=20270101-dashboard-r13"></script><script src="competition.js?v=20270101-dashboard-r13"></script><script src="competition-ui.js?v=20270101-dashboard-r13"></script><script src="dashboard.js?v=20270101-dashboard-r13"></script><script src="app.js?v=20270101-dashboard-r13"></script>
+<script src="metrics.js?v=20270101-monitor-r14"></script><script src="api.js?v=20270101-monitor-r14"></script><script src="fun.js?v=20270101-monitor-r14"></script><script src="extras.js?v=20270101-monitor-r14"></script><script src="extra-ui.js?v=20270101-monitor-r14"></script><script src="competition.js?v=20270101-monitor-r14"></script><script src="competition-ui.js?v=20270101-monitor-r14"></script><script src="dashboard.js?v=20270101-monitor-r14"></script><script src="app.js?v=20270101-monitor-r14"></script>
 </body>
 </html>
 
