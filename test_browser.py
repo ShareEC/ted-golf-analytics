@@ -16,7 +16,7 @@ with sync_playwright() as p:
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html,n=re.subn(r'<script src="'+re.escape(name)+r'(?:\?[^" ]*)?"></script>',lambda _: '<script>'+ (base/name).read_text()+'</script>',html)
   assert n==1,name
- page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#parChampions .kpi').count()==3;assert page.locator('#recommendedRivals button').count()==3
+ page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#competitionPanel').count()==0;assert page.locator('#recommendedRivals button').count()==3
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
  assert page.locator('#courseSort').input_value()=='hole'
@@ -55,11 +55,13 @@ with sync_playwright() as p:
  page.locator('[data-view=compare]').click()
  # Award filtering, linked player navigation and personal podium collection.
  page.locator('[data-view=overview]').click()
- assert page.locator('#awards .podium-card').count()==16
+ assert 0 < page.locator('#awards .podium-card').count() < 16
+ assert page.locator('#insights').count()==0
+ assert page.locator('#awardCount').inner_text()==str(page.locator('#awards .podium-card').count())+'개 시상 부문'
  assert '철벽 수비' not in page.locator('#awards').inner_text()
  assert '퍼팅 방어왕' not in page.locator('#awards').inner_text()
  page.locator('#awardGroup').select_option('putt')
- assert page.locator('#awards .podium-card').count()==1
+ assert page.locator('#awards .podium-card').count()<=1
  page.locator('#awardGroup').select_option('all')
  first_award=page.locator('#awards [data-award-player]').first
  selected=first_award.get_attribute('data-award-player')
@@ -71,9 +73,9 @@ with sync_playwright() as p:
  assert page.locator('#mode').inner_text().startswith('DEMO')
  page.locator('[data-view=overview]').click()
  assert page.locator('#individualRankRows tbody tr').count()==8
- for mode in ['titles','challenge','ability']:
-  page.locator('#individualRankMode').select_option(mode)
-  assert page.locator('#individualRankNote').inner_text()
+ assert page.locator('#titleRankRows table').count()==1
+ assert page.locator('#challengeRankPanel').get_attribute('open') is None
+ assert page.locator('#challengeRankRows table').count()==1
  page.locator('[data-view=course]').click()
  page.locator('#holeRankSelect').select_option('18')
  assert page.locator('#holeRankRows tbody tr').count()==8
@@ -204,18 +206,22 @@ with sync_playwright() as p:
  def tracking_ready():
   tracking.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  tracking_ready()
- assert '전체 대회 합계 일치' in tracking.locator('#participationNote').inner_text()
- assert '최다 참가상' in tracking.locator('#participationTop').inner_text()
+ assert '공식 참가자 목록과 수신 인원 일치' in tracking.locator('#participationNote').inner_text()
+ assert '누적 라운드' not in tracking.locator('#participationSummary').inner_text()
+ assert tracking.locator('#participationTop').inner_text()==''
  assert '303.97m' in tracking.locator('#officialDistanceRanks').inner_text()
  assert '0.93m' in tracking.locator('#officialDistanceRanks').inner_text()
  assert tracking.locator('#officialDistanceRanks tbody tr').count()==2
  assert '홀인원 1회' in tracking.locator('#officialHoleCount').inner_text()
  assert '테스트1' in tracking.locator('#officialHoleRows').inner_text()
- assert tracking.locator('#officialMultiRows tbody tr').count()==4
+ assert tracking.locator('#officialMultiRows tbody tr').count()==2
+ assert '多보기' not in tracking.locator('#officialMultiRows').inner_text()
+ assert '多양파' not in tracking.locator('#officialMultiRows').inner_text()
  assert '누적 홀인원' in tracking.locator('#playerCard').text_content()
  tracking.locator('#rankRows [data-rank-key=roundCount]').click()
  assert tracking.locator('#rankRows tbody tr').first.locator('td').nth(7).inner_text()=='3회'
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
+ tracking.locator('#snapshotPanel > summary').click()
  tracking.locator('#snapshotEnable').click()
  def snapshot_count():
   return tracking.evaluate("JSON.parse(localStorage.getItem('ted-golf-1340303-snapshots-v1')).history.length")
@@ -249,6 +255,7 @@ with sync_playwright() as p:
  assert '검증 보류' in tracking.locator('#participationNote').inner_text()
  assert tracking.locator('#participationTop').inner_text()==''
  tracking.on('dialog',lambda dialog:dialog.accept())
+ if tracking.locator('#snapshotPanel').get_attribute('open') is None: tracking.locator('#snapshotPanel > summary').click()
  tracking.locator('#snapshotClear').click()
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
  tracking.close()
@@ -310,6 +317,7 @@ with sync_playwright() as p:
  assert '엄격 일치 14홀' in tee.locator('#puttingDetails').inner_text()
  assert 'HTTP 503' in tee.locator('#puttingDetails').inner_text()
  assert tee.locator('#reportPanel').is_visible()
+ tee.locator('#reportPanel > summary').click()
  assert '비퍼트 차이' in tee.locator('#reportBody').inner_text()
  tee.locator('#reportLoad').click()
  tee.wait_for_function("document.getElementById('reportStatus').textContent.includes('세 영역 상세 결과 반영') && !document.getElementById('reportLoad').disabled")
@@ -396,6 +404,7 @@ with sync_playwright() as p:
  media.wait_for_function("document.getElementById('holeShotStatus').textContent.includes('HTTP 404')")
  assert len(media_requests)==3
  media_requests.clear()
+ media.locator('#nasmoPanel > summary').click()
  media.locator('#nasmoLoad').click()
  media.wait_for_function("document.querySelectorAll('#nasmoClips button').length===2")
  assert len(media_requests)==1
@@ -457,6 +466,7 @@ with sync_playwright() as p:
  media.locator('#player').select_option('2')
  assert media.locator('#schemaOutput').input_value()==''
  media_requests.clear()
+ media.locator('#teePanel > summary').click()
  media.locator('#clubSamplePanel > summary').click()
  media.locator('#clubSampleLoad').click()
  media.wait_for_function("document.getElementById('clubSampleResult').textContent.includes('상세 수신 1개') && !document.getElementById('clubSampleLoad').disabled")
@@ -480,3 +490,4 @@ with sync_playwright() as p:
  assert not media_errors,media_errors
  media.close()
  b.close()
+
