@@ -5,7 +5,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="#0d3b2b" name="theme-color"/>
-<title>TED Golf Analytics v1.0.0-rc.16</title>
+<title>TED Golf Analytics v1.0.0-rc.17</title>
 <style>
 /* ============================================================
    TED Golf Analytics: "yardage book" theme
@@ -378,7 +378,7 @@ footer .icon{width:15px;height:15px;margin-right:6px;vertical-align:-3px;color:v
 
 .card-theme-select{justify-content:center;margin:12px 0}.card-theme-select label{display:flex;gap:8px;align-items:center;font-size:13px}.upgraded-card{max-width:460px;background:linear-gradient(150deg,var(--card-bg),var(--card-end));padding:26px 24px}.upgraded-card::before{border-color:var(--card-accent)}.upgraded-card::after{display:none}.upgraded-card .card-top{color:var(--card-accent);margin-bottom:20px}.card-hero{display:grid;grid-template-columns:95px minmax(0,1fr);align-items:center;gap:14px}.card-rating{border-right:1px solid rgba(255,255,255,.18);padding-right:10px}.card-rating b{display:block;font-size:45px;font-weight:850;line-height:1.1;color:var(--card-accent);letter-spacing:-.05em}.card-rating small{font-size:11px!important;white-space:nowrap}.upgraded-card .card-name{margin:0 0 7px;font-size:30px}.upgraded-card .card-role{font-size:14px;color:var(--card-soft)}.upgraded-card .card-rank{margin:15px 0 12px;color:var(--card-soft)}.card-abilities{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.card-abilities>div{display:grid;grid-template-columns:1fr auto;gap:5px;min-width:0;font-size:11px;color:var(--card-soft)}.card-abilities b{font-size:13px;color:#fff}.card-abilities i{grid-column:1/-1;height:4px;background:rgba(255,255,255,.16);border-radius:8px;overflow:hidden}.card-abilities em{display:block;background:var(--card-accent);height:100%}.card-medals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}.card-medals>div{padding:8px 5px;border-radius:8px;text-align:center;background:rgba(255,255,255,.09);color:var(--card-accent);font-size:12px}.upgraded-card .card-foot{color:var(--card-soft);font-size:11px;line-height:1.5}.upgraded-card .card-stats b{font-size:22px}@media(max-width:420px){.upgraded-card{padding:23px 19px}.card-hero{grid-template-columns:78px minmax(0,1fr);gap:10px}.card-rating b{font-size:37px}.upgraded-card .card-name{font-size:25px}.upgraded-card .card-role{font-size:12px}.card-abilities{gap:10px}.upgraded-card .card-stats b{font-size:19px}}
 
-#individualRankRows,#holeRankRows{max-height:55vh}#individualRankRows th,#holeRankRows th{position:sticky;top:0;z-index:1}.individual-link{background:transparent!important;border:0!important;color:inherit;text-align:left;font-weight:650;padding:3px 0!important;white-space:normal!important;overflow-wrap:anywhere;cursor:pointer}.individual-link:hover{text-decoration:underline}.selected-hole-rank td{background:var(--fairway-tint);font-weight:700}.rank-save-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}.rank-save-controls input{flex:1;min-width:100px;accent-color:var(--fairway)}.rank-save-controls output{font-weight:750;white-space:nowrap}#rankSimulationPanel{grid-column:1/-1}#rankSimulationPanel .kpi b{font-size:21px}#signatureHoles .kpi b{font-size:19px}@media(max-width:600px){#rankSimulationPanel .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#rankSimulationPanel .kpi{padding:10px}#rankSimulationPanel .kpi b{font-size:17px}}
+#holeRankRows{max-height:55vh}#holeRankRows th{position:sticky;top:0;z-index:1}.individual-link{background:transparent!important;border:0!important;color:inherit;text-align:left;font-weight:650;padding:3px 0!important;white-space:normal!important;overflow-wrap:anywhere;cursor:pointer}.individual-link:hover{text-decoration:underline}.selected-hole-rank td{background:var(--fairway-tint);font-weight:700}.rank-save-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}.rank-save-controls input{flex:1;min-width:100px;accent-color:var(--fairway)}.rank-save-controls output{font-weight:750;white-space:nowrap}#rankSimulationPanel{grid-column:1/-1}#rankSimulationPanel .kpi b{font-size:21px}#signatureHoles .kpi b{font-size:19px}@media(max-width:600px){#rankSimulationPanel .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#rankSimulationPanel .kpi{padding:10px}#rankSimulationPanel .kpi b{font-size:17px}}
 
 /* v0.6.0: responsive information hierarchy, native disclosures and persistent navigation */
 .intro-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -400,7 +400,7 @@ footer .icon{width:15px;height:15px;margin-right:6px;vertical-align:-3px;color:v
 .detail-panel:not([open]){padding-top:16px;padding-bottom:16px}
 #awardsPanel .detail-body>.sectionhead{margin-bottom:8px}
 #awardsPanel .podium-grid{max-height:65vh;overflow-y:auto;overscroll-behavior:contain;padding:1px 5px 4px 1px}
-#rankRows,#individualRankRows,#holeRankRows,#peerMetrics,#heat,#courseTable{overscroll-behavior-x:contain}
+#rankRows,#holeRankRows,#peerMetrics,#heat,#courseTable{overscroll-behavior-x:contain}
 #view-personal>.panel{min-width:0}
 body:has(#views:not([hidden])) .masthead{padding:25px 0 58px}
 body:has(#views:not([hidden])) .masthead h1{font-size:clamp(27px,4vw,43px);margin-bottom:8px}
@@ -689,7 +689,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
  footer{padding:16px 0 0;font-size:11px}
  @media(min-width:960px){
   #view-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
-  #individualRankPanel,#awardsPanel{grid-column:1/-1}
+  #awardsPanel{grid-column:1/-1}
   #view-personal,#view-compare{gap:0 14px}
   #myPlayer{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:12px 24px}
   #myPlayer>h2,#character,#scorecard,#holeShotPanel{grid-column:1/-1}
@@ -873,9 +873,8 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
  @media(min-width:1100px){
   #view-overview,#view-personal,#view-compare,#view-course{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0 8px;align-items:start}
   #view-overview>.panel{grid-column:span 6}
-  #view-overview>#individualRankPanel{grid-column:span 4}
-  #view-overview>#awardsPanel{grid-column:span 8}
-  #view-overview>#awardsPanel .podium-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-overview>#awardsPanel{grid-column:1/-1}
+  #view-overview>#awardsPanel .podium-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   #view-personal>.panel{grid-column:span 4}
   #view-personal>:is(#personalQuickPanel,#myPlayer,#reportPanel,#playerHistoryGroup,#schemaPanel,#calibrationPanel,#rankSimulationPanel){grid-column:1/-1}
   #view-personal>#personalAnalysis{grid-column:span 7}
@@ -954,9 +953,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
   #overviewCharts .monitor-panel{overflow:auto}
   #view-overview,#view-personal,#view-compare,#view-course{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:8px;align-items:start}
   #view-overview>.panel,#view-personal>.panel,#view-course>.panel{grid-column:span 12}
-  #view-overview>#individualRankPanel{grid-column:span 8;height:415px}
-  #view-overview>#awardsPanel{grid-column:span 16;height:415px;overflow:auto;overscroll-behavior:contain}
-  #view-overview>#individualRankPanel .tablewrap{max-height:300px}
+  #view-overview>#awardsPanel{grid-column:1/-1;height:auto;max-height:clamp(420px,60dvh,640px);overflow:auto;overscroll-behavior:contain}
   #view-personal>:is(#personalQuickPanel,#myPlayer,#reportPanel,#playerHistoryGroup,#schemaPanel,#calibrationPanel,#rankSimulationPanel),#view-course>:is(#coursePanel,#heatPanel,#scoreDistributionPanel){grid-column:1/-1}
   #view-personal>#personalAnalysis{grid-column:span 14;max-height:430px;overflow:auto}
   #view-personal>#personalCourse{grid-column:span 10;max-height:430px;overflow:auto}
@@ -1000,9 +997,6 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
   main{align-items:stretch!important}
   #dashboardScroll{align-self:stretch}
   #rankMain,#overviewCharts{height:clamp(365px,48dvh,580px)}
-  #view-overview>#individualRankPanel,#view-overview>#awardsPanel{height:clamp(370px,49dvh,590px)}
-  #view-overview>#individualRankPanel{display:flex;flex-direction:column;min-height:0}
-  #view-overview>#individualRankPanel .tablewrap{flex:1;max-height:none;min-height:0}
   #awardsPanel .podium-grid{max-height:clamp(245px,34dvh,400px)}
  }
  @media(max-width:760px){
@@ -1011,6 +1005,28 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
   #seasonEntry{margin-left:0}
   #seasonPlayerRows{max-height:420px}
  }
+}
+/* R17: four award cards across the board; small monthly trend panels. */
+@media screen {
+ #view-overview>#awardsPanel{grid-column:1/-1}
+ #view-overview>#awardsPanel .podium-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));align-items:stretch}
+ #view-overview>#awardsPanel .podium-card{min-width:0}
+ #seasonTrends{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+ .season-trend{min-width:0;border:1px solid var(--line);background:var(--surface-2);border-radius:5px;padding:10px}
+ .season-trend .trend-heading{display:flex;justify-content:space-between;align-items:baseline;gap:5px;margin-bottom:6px}
+ .trend-heading h3{font-size:13px;margin:0}
+ .trend-heading small{color:var(--muted);font-size:10px;white-space:nowrap}
+ .trend-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+ .trend-chart{display:block;width:100%;height:auto;min-height:130px}
+ .trend-gridline{stroke:var(--line-strong);stroke-width:1}
+ .trend-axis{fill:var(--muted);font-size:10px}
+ .trend-value{fill:var(--ink);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+ .trend-chart .trend-line{stroke:var(--monitor-accent);stroke-width:2.5;fill:none;stroke-linecap:round}
+ .trend-chart .trend-dot{fill:var(--monitor-accent);stroke:var(--surface-2);stroke-width:1.5}
+ .trend-chart .trend-gap{fill:var(--muted);font-size:11px}
+ .trend-empty{min-height:130px;display:grid;place-items:center;color:var(--muted);font-size:12px}
+ @media(max-width:1199px){#seasonTrends{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:580px){#seasonTrends{grid-template-columns:1fr}}
 }
 </style>
 </head>
@@ -1048,7 +1064,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <div hidden="" id="views">
 <div class="view" data-page="overview" id="view-overview">
 
-<section class="panel" id="individualRankPanel"><div class="sectionhead"><h2>종합 능력치 랭킹</h2></div><p class="small" id="individualRankNote"></p><div class="tablewrap" id="individualRankRows"></div><p class="small">대표 라운드 기반 비공식 순위</p></section>
+
 <details class="panel detail-panel" id="awardsPanel" open><summary><span class="detail-title">명예의 전당 · 분야별 TOP 3</span><span class="detail-hint" id="awardCount">시상 부문</span></summary><div class="detail-body"><div class="sectionhead"><div><p class="small">대표 라운드 · 유효 3명 이상</p></div><label class="award-filter">분야 <select id="awardGroup"><option value="all" id="awardAllOption">전체</option><option value="score">스코어·홀 공략</option><option value="shot">샷·정확도</option><option value="putt">퍼팅</option></select></label></div><p class="small">공동 순위 1·1·3 방식 · 3위 이내 동률 포함</p><p class="small" id="awardDistributionNote"></p><div class="podium-grid" id="awards"></div><details><summary>타이틀 컬렉션 랭킹</summary><p class="small">1위·2위·3위 수상 개수 순 · 유효 시상 부문만 집계</p><div class="tablewrap" id="titleRankRows"></div></details></div></details>
 
 <details class="panel detail-panel" id="snapshotPanel"><summary><span class="detail-title">대회 기록 변화</span></summary><div class="detail-body"><div class="sectionhead"><div class="snapshot-actions"><button type="button" id="snapshotEnable" disabled>이 브라우저에서 추적 시작</button><button type="button" id="snapshotClear" hidden>기록 삭제 및 추적 중지</button></div></div><p class="small">추적을 시작하면 표시 닉네임·순위·대표타수·확인된 누적 참여 횟수·분석 타이틀만 이 브라우저에 최대 30회 저장합니다. 공용 서버 저장 및 자동 주기 수집은 하지 않습니다. 같은 닉네임을 동일인으로 간주하며 닉네임 변경·재사용은 구분할 수 없습니다.</p><p id="snapshotStatus" role="status" class="small">실제 대회 조회 후 이용할 수 있습니다.</p><div id="snapshotNews"></div></div></details>
@@ -1091,7 +1107,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <div class="view" data-page="season" hidden id="view-season">
 <section class="panel" id="seasonControls"><div class="sectionhead"><h2>월별 대회 비교</h2><div class="controls"><button type="button" class="primary" id="seasonLoad">시즌 기록 조회</button></div></div><p id="seasonStatus" class="small" role="status" aria-live="polite">등록된 월별 대회 순위를 조회합니다.</p></section>
 <section class="panel" id="seasonSummaryPanel"><h2>대회별 성적</h2><div id="seasonSummary" class="season-months"></div><p class="small">대회별 첫 코스 대표 스코어 · 코스와 참가자 구성이 달라 직접적인 실력 비교는 아님</p></section>
-<section class="panel" id="seasonPlayerPanel"><div class="sectionhead"><h2>선수별 월간 기록</h2><label>선수 <select id="seasonPlayer" disabled><option value="">조회 후 선택</option></select></label></div><p class="small" id="seasonPlayerStatus" role="status" aria-live="polite">동일 회원번호 응답 기준으로 월별 성적을 연결합니다.</p><div id="seasonPlayerRows" class="tablewrap"></div><p class="small">변화는 직전 등록 월 대비 원기록 차이 · 코스/티 조건 차이 미보정 · 결측은 —</p></section>
+<section class="panel" id="seasonPlayerPanel"><div class="sectionhead"><h2>선수별 월간 기록</h2><label>선수 <select id="seasonPlayer" disabled><option value="">조회 후 선택</option></select></label></div><p class="small" id="seasonPlayerStatus" role="status" aria-live="polite">동일 회원번호 응답 기준으로 월별 성적을 연결합니다.</p><div id="seasonTrends" class="season-trends" hidden aria-label="월별 개인 성적 추이"></div><div id="seasonPlayerRows" class="tablewrap"></div><p class="small">변화는 직전 등록 월 대비 원기록 차이 · 코스/티 조건 차이 미보정 · 결측은 —</p></section>
 </div>
 <div class="view" data-page="info" hidden="" id="view-info">
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 버디전환 근사값은 추정 GIR과 공식 GIR 차이가 1%p 이내일 때만 표시합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 선택한 닉네임과 메뉴는 현재 브라우저 탭의 sessionStorage에만 보존하며 조회된 기록 전체는 저장하지 않습니다. 별도로 기록 추적을 시작한 경우에만 이 브라우저의 localStorage에 표시 닉네임·순위·대표타수·타이틀을 최대 30회 저장합니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
@@ -1111,10 +1127,10 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <tr><td>확인 보류</td><td>정확한 구질·스핀·볼스피드·발사각·클럽별 적중률·전체 라운드 이력</td><td>공식 필드·단위·전체성 확인 필요</td></tr>
 </tbody></table></div></div></details>
 </div></div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.16 · 비공식 분석 · 대회 대표 라운드 기준</footer></div>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.17 · 비공식 분석 · 대회 대표 라운드 기준</footer></div>
 </main>
 <div id="printReport" aria-hidden="true"></div>
-<script src="metrics.js?v=20270101-season-r16"></script><script src="api.js?v=20270101-season-r16"></script><script src="fun.js?v=20270101-season-r16"></script><script src="extras.js?v=20270101-season-r16"></script><script src="extra-ui.js?v=20270101-season-r16"></script><script src="competition.js?v=20270101-season-r16"></script><script src="competition-ui.js?v=20270101-season-r16"></script><script src="dashboard.js?v=20270101-season-r16"></script><script src="app.js?v=20270101-season-r16"></script>
+<script src="metrics.js?v=20270101-trends-r17"></script><script src="api.js?v=20270101-trends-r17"></script><script src="fun.js?v=20270101-trends-r17"></script><script src="extras.js?v=20270101-trends-r17"></script><script src="extra-ui.js?v=20270101-trends-r17"></script><script src="competition.js?v=20270101-trends-r17"></script><script src="competition-ui.js?v=20270101-trends-r17"></script><script src="dashboard.js?v=20270101-trends-r17"></script><script src="app.js?v=20270101-trends-r17"></script>
 </body>
 </html>
 
