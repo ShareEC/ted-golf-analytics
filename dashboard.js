@@ -178,6 +178,15 @@ function initSnapshots(){
 
 
 
+const calibrationDrafts=new Map(),calibrationPrefix='ted-shot-calibration-v1:';
+function readMapCalibration(key){
+ if(!key)return null;
+ try{const f=JSON.parse(localStorage.getItem(calibrationPrefix+key));return Extras.validReusableCalibration(f)?f:null;}catch(e){return null;}
+}
+function saveMapCalibration(key,f){
+ if(!key||!Extras.validReusableCalibration(f))return false;
+ try{localStorage.setItem(calibrationPrefix+key,JSON.stringify(f));return true;}catch(e){return false;}
+}
 function renderUncalibratedShotMap(v,r,root){
  const raw=Extras.rawShotPoints(r.shots),url=courseLengths?.find(h=>h.no===v.no)?.mapImage;
  const safe=typeof url==='string'&&/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(url);
@@ -195,19 +204,33 @@ function renderUncalibratedShotMap(v,r,root){
  // Manual pairs are tied to the exact response instance and map URL only.
  if(v.manualMap?.result!==r||v.manualMap?.url!==url)v.manualMap={result:r,url,pairs:[]};
  const state=v.manualMap,fit=Extras.fitShotCalibration(state.pairs);
+ const tee=v.calibrationTee||'',key=Extras.shotCalibrationKey(mediaSource?.courseId,v.no,url,tee);
+ const stored=readMapCalibration(key),draft=key?calibrationDrafts.get(key):null;
+ const signature=JSON.stringify(raw.map(p=>p.position)),relative=Extras.fitRelativeCalibration(state.pairs);
+ const different=draft&&draft.owner!==v.name&&draft.signature!==signature;
+ const verified=different?Extras.verifyRelativeCalibration(draft.fit,state.pairs):null;
+ const reusable=stored?Extras.projectReusableCalibration(raw,stored):[];
+ const canStage=!!(key&&v.name&&relative.ok&&!draft&&!stored),canSave=!!(key&&verified&&!stored);
  const mapped=fit.ok?raw.map(p=>{const [x,y]=Extras.projectShotCalibration(p.position,fit);return {...p,x,y};}).filter(p=>p.x>=0&&p.x<=351&&p.y>=0&&p.y<=541):[];
  const choices=raw.filter(p=>!state.pairs.some(k=>k.index===p.index));
+ const displayPoints=fit.ok?mapped:reusable;
  const markers=state.pairs.map((p,i)=>'<g><circle cx="'+p.map[0]+'" cy="'+p.map[1]+'" r="10" fill="none" stroke="#db7520" stroke-width="2"/><text x="'+p.map[0]+'" y="'+(p.map[1]-12)+'" text-anchor="middle" fill="#7b420d" font-size="11">A'+(i+1)+'</text></g>').join('');
  const msg={need3:'최소 3개 대응점 필요',degenerate:'점 사이 간격 또는 꺾임 부족',residual:'검증점 오차 12px 초과',ambiguous:'좌표 방향을 유일하게 판별할 수 없음',invalid:'유효하지 않은 좌표'};
- root.innerHTML='<div class="shot-map-frame" style="aspect-ratio:351/541"><img class="shot-map-background" src="'+esc(url)+'" alt="확인된 홀 코스 지도" referrerpolicy="no-referrer"><svg viewBox="0 0 351 541" style="pointer-events:none;display:none" aria-hidden="true" hidden>'+pointsSvg(mapped)+markers+'</svg></div>'+
- '<details '+(state.pairs.length?'open':'')+'><summary>수동 좌표 보정 · '+state.pairs.length+'개 대응점</summary><p class="small">실제 위치를 확인한 점만 사용하세요. 첫 두 점으로 변환하고 일직선에 있지 않은 세 번째 점으로 검증합니다. 지도 클릭으로 선택 점의 실제 도달 위치를 지정합니다.</p><label>원본 점 <select id="shotCalPoint" '+(!choices.length?'disabled':'')+'>'+choices.map(p=>'<option value="'+p.index+'">'+label(p)+' · ('+p.position.join(', ')+')</option>').join('')+'</select></label> <button type="button" id="shotCalReset" '+(!state.pairs.length?'disabled':'')+'>대응점 초기화</button><p id="shotCalResult" class="small">'+(fit.ok?'수동 근사 보정 통과 · 검증 오차 '+fit.error.toFixed(1)+'px · 지도 내 '+mapped.length+'/'+raw.length+'점':(msg[fit.reason]||'보정 불가')+(Number.isFinite(fit.error)?' · '+fit.error.toFixed(1)+'px':''))+'</p><p class="small">해당 라운드·홀에만 적용, 자동 저장하지 않음. 실제 위치가 확인되지 않으면 지정하지 마세요.</p></details>'+schematic;
+ root.innerHTML='<div class="shot-map-frame" style="aspect-ratio:351/541"><img class="shot-map-background" src="'+esc(url)+'" alt="확인된 홀 코스 지도" referrerpolicy="no-referrer"><svg viewBox="0 0 351 541" style="pointer-events:none;display:none" aria-hidden="true" hidden>'+pointsSvg(displayPoints)+markers+'</svg></div>'+
+ '<div class="controls"><label>실제 사용 티 <select id="shotCalTee"><option value="">미선택</option><option value="black"'+(tee==='black'?' selected':'')+'>블랙</option><option value="white"'+(tee==='white'?' selected':'')+'>화이트</option></select></label></div><p class="small" id="shotCalSaved">'+(stored?'저장된 근사 보정 · 2개 선수 표본 · 최대 오차 '+stored.error.toFixed(1)+'px':draft?'첫 표본 확보 · 같은 홀·티의 다른 선수로 검증 필요':key?'이 홀·티 저장 보정값 없음':'티 선택 및 코스 ID 확인 후 보정값 저장 가능')+'</p>'+
+ '<details '+(state.pairs.length?'open':'')+'><summary>수동 좌표 보정 · '+state.pairs.length+'개 대응점</summary><p class="small">실제 위치를 확인한 점만 사용하세요. 첫 두 점으로 변환하고 일직선에 있지 않은 세 번째 점으로 검증합니다. 지도 클릭으로 선택 점의 실제 도달 위치를 지정합니다.</p><label>원본 점 <select id="shotCalPoint" '+(!choices.length?'disabled':'')+'>'+choices.map(p=>'<option value="'+p.index+'">'+label(p)+' · ('+p.position.join(', ')+')</option>').join('')+'</select></label> <button type="button" id="shotCalReset" '+(!state.pairs.length?'disabled':'')+'>대응점 초기화</button><p id="shotCalResult" class="small">'+(fit.ok?'수동 근사 보정 통과 · 검증 오차 '+fit.error.toFixed(1)+'px · 지도 내 '+mapped.length+'/'+raw.length+'점':(msg[fit.reason]||'보정 불가')+(Number.isFinite(fit.error)?' · '+fit.error.toFixed(1)+'px':''))+'</p><p class="small">저장하려면 티(T)와 떨어진 두 도달점을 실제 위치에 대응시키고, 동일 티의 다른 선수 기록에서 검증하세요. 좌표 기준이 확인되지 않으면 지정하지 마세요.</p><div class="controls"><button type="button" id="shotCalStage" '+(!canStage?'disabled':'')+'>첫 표본 등록</button><button type="button" id="shotCalSave" '+(!canSave?'disabled':'')+'>검증 및 저장</button><button type="button" id="shotCalForget" '+(!stored&&!draft?'disabled':'')+'>저장·표본 삭제</button></div><p class="small">'+(different&&relative.ok&&!verified?'두 번째 표본과 일치하지 않음 · 저장 보류':state.note||'보정값만 이 브라우저에 저장합니다. 원본 샷·선수 정보는 저장하지 않습니다.')+'</p></details>'+schematic;
  const im=root.querySelector('img'),svg=root.querySelector('.shot-map-frame svg'),sel=root.querySelector('#shotCalPoint'),reset=root.querySelector('#shotCalReset');
- let ready=false;
- const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;svg.hidden=!ready;svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
+ const stage=root.querySelector('#shotCalStage'),save=root.querySelector('#shotCalSave'),forget=root.querySelector('#shotCalForget');
+ stage.disabled=true;save.disabled=true;let ready=false;
+ const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;svg.hidden=!ready;svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;stage.disabled=!ready||!canStage;save.disabled=!ready||!canSave;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':stored&&reusable.length?'저장된 근사 보정 · 지도 내 '+reusable.length+'/'+raw.length+'점':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
  im.addEventListener('error',check,{once:true});im.addEventListener('load',check,{once:true});if(im.complete)check();
  else sel.disabled=true;
  im.addEventListener('click',e=>{if(!ready||sel.disabled||!sel.closest('details').open)return;const p=choices.find(p=>p.index===Number(sel.value));if(!p)return;const b=im.getBoundingClientRect();if(!b.width||!b.height)return;state.pairs.push({index:p.index,raw:p.position,map:[(e.clientX-b.left)/b.width*351,(e.clientY-b.top)/b.height*541]});renderUncalibratedShotMap(v,r,root);});
  reset.onclick=()=>{state.pairs=[];renderUncalibratedShotMap(v,r,root);};
+ root.querySelector('#shotCalTee').onchange=e=>{v.calibrationTee=e.target.value;state.pairs=[];state.note='';renderUncalibratedShotMap(v,r,root);};
+ stage.onclick=()=>{if(!ready||!canStage)return;calibrationDrafts.set(key,{fit:relative,owner:v.name,signature});state.note='첫 표본 등록 완료';renderUncalibratedShotMap(v,r,root);};
+ save.onclick=()=>{if(!ready||!canSave)return;if(saveMapCalibration(key,verified)){calibrationDrafts.delete(key);state.pairs=[];state.note='두 표본 검증 후 저장 완료';}else state.note='브라우저 저장 실패';renderUncalibratedShotMap(v,r,root);};
+ forget.onclick=()=>{if(!key||!confirm('이 코스·홀·티의 보정값과 첫 표본을 삭제할까요?'))return;try{localStorage.removeItem(calibrationPrefix+key);calibrationDrafts.delete(key);state.pairs=[];state.note='삭제 완료';}catch(e){state.note='브라우저 저장소 삭제 실패';}renderUncalibratedShotMap(v,r,root);};
 }
 function renderHoleMap(){
  const v=holeDetailView,r=v?.result,root=$('holeMapBody'),controls=$('holeMapControls');

@@ -295,6 +295,39 @@ function fitShotCalibration(pairs){
 function projectShotCalibration(raw,f){
  const [x,y]=raw;return [f.a*x-f.b*f.flip*y+f.tx,f.b*x+f.a*f.flip*y+f.ty];
 }
+// Reusable calibration uses tee-relative coordinates, not an assumed global origin.
+function shotCalibrationKey(courseId,no,url,tee){
+ if(!/^\d{1,20}$/.test(String(courseId))||!Number.isInteger(no)||no<1||no>18||
+    typeof url!=='string'||!/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(?:jpg|jpeg|png|webp)$/i.test(url)||!['black','white'].includes(tee))return null;
+ return JSON.stringify([String(courseId),no,url,tee]);
+}
+function relativeCalibrationPairs(pairs){
+ const tee=pairs.find(p=>p.index===0);
+ if(!tee)return [];
+ return [tee,...pairs.filter(p=>p!==tee)].map(p=>({raw:p.raw.map((x,i)=>x-tee.raw[i]),map:p.map}));
+}
+function fitRelativeCalibration(pairs){return fitShotCalibration(relativeCalibrationPairs(pairs));}
+function validReusableCalibration(f){
+ return !!f&&f.version===1&&f.samples===2&&[f.a,f.b,f.tx,f.ty,f.error].every(Number.isFinite)&&
+    [1,-1].includes(f.flip)&&Math.hypot(f.a,f.b)>0&&Math.hypot(f.a,f.b)<=1e5&&
+    f.tx>=0&&f.tx<=351&&f.ty>=0&&f.ty<=541&&f.error>=0&&f.error<=12;
+}
+function verifyRelativeCalibration(first,pairs){
+ if(!first?.ok)return null;
+ const relative=relativeCalibrationPairs(pairs),second=fitShotCalibration(relative);
+ if(!second.ok||second.flip!==first.flip)return null;
+ const error=Math.max(first.error,second.error,...relative.map(p=>{
+  const [x,y]=projectShotCalibration(p.raw,first);return Math.hypot(x-p.map[0],y-p.map[1]);
+ }));
+ const result={version:1,samples:2,a:first.a,b:first.b,flip:first.flip,tx:first.tx,ty:first.ty,error};
+ return validReusableCalibration(result)?result:null;
+}
+function projectReusableCalibration(raw,f){
+ if(!validReusableCalibration(f))return [];
+ const tee=raw.find(p=>p.index===0);
+ if(!tee)return [];
+ return raw.map(p=>{const [x,y]=projectShotCalibration(p.position.map((v,i)=>v-tee.position[i]),f);return {...p,x,y};}).filter(p=>p.x>=0&&p.x<=351&&p.y>=0&&p.y<=541);
+}
 function clubSampleSummary(data){
  const G=root.Golf,clubs=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'],rows=data.rows.filter(r=>r.status==='ok');
  const groups=[...clubs,null].map(club=>{
@@ -329,6 +362,6 @@ function holeVideoCandidates(shots,clips){
  const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
  return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
 }
-root.Extras={calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 

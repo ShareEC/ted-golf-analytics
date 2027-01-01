@@ -36,3 +36,18 @@ const capture=X.calibrationCapture('1354834',{courseId:'100001081',courseOrder:[
 eq(capture.rows.length,18);eq(capture.coverage,{shotHoles:1,mapHoles:1,teeHoles:1});eq(capture.rows[0].shots[0].teePosition,[10,20]);ok(!JSON.stringify(capture).includes('PRIVATE'));ok(!JSON.stringify(capture).includes('userId'));
 eq(capture.rows[1].status,'not-requested');
 console.log(n+' total coordinate capture and calibration assertions passed');
+const first=[{index:0,raw:[100,100],map:[100,400]},{index:1,raw:[300,100],map:[100,200]},{index:2,raw:[200,170],map:[170,300]}];
+const second=[{index:0,raw:[5000,5000],map:[100,400]},{index:1,raw:[5180,5000],map:[100,220]},{index:2,raw:[5100,5080],map:[180,300]}];
+const rel=X.fitRelativeCalibration(first);ok(rel.ok);
+const stored=X.verifyRelativeCalibration(rel,second);ok(X.validReusableCalibration(stored));ok(stored.error<1e-8);
+eq(X.projectReusableCalibration([{index:0,position:[900,900]},{index:1,position:[1100,900]}],stored).map(p=>[p.x,p.y]),[[100,400],[100,200]]);
+eq(X.projectReusableCalibration([{index:1,position:[1100,900]}],stored),[]);
+eq(X.verifyRelativeCalibration(rel,second.map(p=>({...p,map:[p.map[0]+20,p.map[1]]}))),null);
+eq(X.fitRelativeCalibration(first.slice(1)).reason,'need3');
+eq(X.validReusableCalibration({...stored,error:13}),false);
+eq(X.validReusableCalibration({...stored,samples:1}),false);
+const k=X.shotCalibrationKey('100001081',1,'https://i.gzcdn.net/images/cc/test.jpg','black');ok(k);
+ok(k!==X.shotCalibrationKey('100001081',1,'https://i.gzcdn.net/images/cc/test.jpg','white'));
+eq(X.shotCalibrationKey(null,1,'https://i.gzcdn.net/images/cc/test.jpg','black'),null);
+eq(X.shotCalibrationKey('100001081',1,'https://evil.test/test.jpg','black'),null);
+console.log(n+' total reusable calibration assertions passed');

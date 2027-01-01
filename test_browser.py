@@ -573,6 +573,42 @@ with sync_playwright() as p:
  media.locator('#shotCalReset').click()
  assert '최소 3개' in media.locator('#shotCalResult').text_content()
  assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==0
+ # R18: a second independent tee-relative sample permits persisted reuse.
+ media.evaluate("""()=>{
+  mediaSource={courseId:'100001081'};
+  window.r18first={no:1,name:'sample-a'};
+  window.r18r1={status:'ok',shots:[{teePosition:[100,100],position:[300,100]},{position:[200,170]}]};
+  renderUncalibratedShotMap(window.r18first,window.r18r1,document.getElementById('holeMapBody'));
+ }""")
+ media.locator('#shotCalTee').select_option('black')
+ media.locator('#holeMapBody summary').first.click()
+ def set_refs(points):
+  for x,y in points:
+   media.wait_for_function("!document.getElementById('shotCalPoint').disabled")
+   box=im.bounding_box()
+   im.click(position={'x':x*box['width']/351,'y':y*box['height']/541})
+ set_refs([(100,400),(100,200),(170,300)])
+ media.locator('#shotCalStage').click()
+ assert '첫 표본 확보' in media.locator('#shotCalSaved').inner_text()
+ assert media.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ted-shot-calibration-v1:')).length")==0
+ media.evaluate("""()=>{
+  window.r18second={no:1,name:'sample-b'};
+  window.r18r2={status:'ok',shots:[{teePosition:[5000,5000],position:[5180,5000]},{position:[5100,5080]}]};
+  renderUncalibratedShotMap(window.r18second,window.r18r2,document.getElementById('holeMapBody'));
+ }""")
+ media.locator('#shotCalTee').select_option('black')
+ media.locator('#holeMapBody summary').first.click()
+ set_refs([(100,400),(100,220),(180,300)])
+ media.locator('#shotCalSave').click()
+ media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('저장된 근사 보정')")
+ assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==3
+ assert media.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ted-shot-calibration-v1:')).length")==1
+ media.locator('#shotCalTee').select_option('white')
+ media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('미보정')")
+ assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==0
+ media.locator('#shotCalTee').select_option('black')
+ media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('저장된 근사 보정')")
+ assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==3
  assert not media_errors,media_errors
  media.close()
  # R7 event switching, query identity and legacy storage isolation.
