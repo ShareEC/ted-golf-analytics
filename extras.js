@@ -11,7 +11,7 @@ function challenges(p){return [
  ['gir','그린 정복','GIR 66.6% 이상',p.gir,66.6,true,'%'],
  ['fir','페어웨이 정복','FIR 70% 이상',p.fir,70,true,'%']
  ].map(([id,title,rule,value,target,up,unit])=>({id,title,rule,value,target,unit,done:Number.isFinite(value)?(up?value>=target:value<=target):null}));}
-function similar(p,ms){const axes=root.Golf.axes;const valid=axes.map(([key,,up])=>({key,up,values:ms.map(m=>m[key])}));const pv=valid.map(x=>root.Golf.percentile(p[x.key],x.values,x.up));return ms.filter(m=>m.player!==p.player).map(m=>{const mv=valid.map(x=>root.Golf.percentile(m[x.key],x.values,x.up)), dif=pv.flatMap((v,i)=>v!==null&&mv[i]!==null?[(v-mv[i])**2]:[]);return {player:m.player,n:dif.length,score:dif.length===6?100-Math.sqrt(dif.reduce((a,b)=>a+b,0)/dif.length):null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score||a.player.localeCompare(b.player));}
+function similar(p,ms){const axes=root.Golf.axes;const valid=axes.map(([key,,up])=>({key,up,values:ms.map(m=>m[key])}));const pv=valid.map(x=>root.Golf.percentile(p[x.key],x.values,x.up));return ms.filter(m=>m.player!==p.player).map(m=>{const mv=valid.map(x=>root.Golf.percentile(m[x.key],x.values,x.up)), dif=pv.flatMap((v,i)=>v!==null&&mv[i]!==null?[(v-mv[i])**2]:[]);return {player:m.player,n:dif.length,score:dif.length===axes.length?100-Math.sqrt(dif.reduce((a,b)=>a+b,0)/dif.length):null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score||a.player.localeCompare(b.player));}
 
 function cardRating(p,players){
  const G=root.Golf;
@@ -206,7 +206,6 @@ function personalReport(p,players,details={}){
  if(weak('fir'))candidates.push({id:'tee',label:'티샷 정확도 개선',reason:'FIR 백분위 '+Math.round(metric('fir').percentile),action:'티샷 목표 폭을 정하고 방향성과 안정적인 구질을 우선 연습.'});
  if(weak('gir'))candidates.push({id:'approach',label:'그린 공략 개선',reason:'GIR 백분위 '+Math.round(metric('gir').percentile),action:'그린 중앙 목표와 거리 구간별 샷 일관성 연습.'});
  if(weak('avgDistance'))candidates.push({id:'distance',label:'티샷 거리 효율 확인',reason:'비거리 백분위 '+Math.round(metric('avgDistance').percentile),action:'정확도 저하 없이 정타와 볼스피드 효율을 확인.'});
- if(weak('scramble'))candidates.push({id:'short',label:'그린 주변 복구 연습',reason:'스크램블링 근사 백분위 '+Math.round(metric('scramble').percentile),action:'그린 주변 상황에서 다음 퍼트가 쉬운 위치로 보내는 연습.'});
  if(!putt.cap2&&weak('putts'))candidates.push({id:'putt',label:'퍼팅 효율 점검',reason:'총 퍼트 백분위 '+Math.round(metric('putts').percentile),action:'그린 도달 위치와 퍼트 수를 함께 확인. 퍼트 수만으로 기술 원인을 단정하지 않음.'});
  const rank=simulateRank(p,players,0),puttRank=simulateRank(p,players,putt.cap2);
  const goal=rank.goals.filter(g=>g.need>0&&g.reachable).sort((a,b)=>b.k-a.k)[0]||null;
