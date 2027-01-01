@@ -20,14 +20,14 @@ async function fetchFixture(url,{signal}={}){
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
 }
-const {loadBest:load,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent}')(Golf,fetchFixture);
+const {loadBest:load,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent,createFieldAudit}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent,createFieldAudit}')(Golf,fetchFixture);
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
  eq(r.dataset.rounds.length,3);eq(r.tournamentRecords.holeinone.total,1);eq(r.tournamentRecords.holeinone.complete,true);eq(r.tournamentRecords.holeinone.rows[0].name,'P1');eq(r.tournamentRecords.multiple.length,4);eq(r.tournamentRecords.multiple.every(x=>[1,2].includes(x.type)),true);eq(r.tournamentRecords.multiple[0].rows[0].count,4);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests%4,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
  await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
  variant='janEmpty';let jan=await load('1354834',()=>{},true);eq(jan.empty,true);eq(jan.ranking.length,0);eq(calls.some(u=>u.endsWith('/info/1354834/summary')),true);
- variant='normal';jan=await load('1354834',()=>{},true);
+ variant='normal';const audit=createFieldAudit();jan=await load('1354834',()=>{},true,()=>{},audit);eq(audit.report().groups.length,10);eq(audit.report().groups.some(g=>g.label==='스코어카드'&&g.fields.some(f=>f.path==='$.scorecardHole[].basicPar')),true);eq(JSON.stringify(audit.report()).includes('test-1'),false);
  eq(jan.mediaSource.courseAvailable,false);eq(jan.teeSource.available('P1'),true);
  const janShots=await jan.teeSource.loadApproach('P1');eq(janShots.expected,18);
  const dr=normalizeDistanceRank({holeNo:3,courseName:'NEW COURSE',ranks:[{userNo:1,rank:1,distance:220}]},1,[{userNo:1}],['A'],null);eq(dr.overall,null);eq(dr.hole,3);eq(dr.course,'NEW COURSE');
