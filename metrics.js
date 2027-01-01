@@ -36,5 +36,11 @@ function insights(p,players){
  const puttSave=rows.reduce((n,h)=>n+h.extraPutts,0),bigHoles=rows.filter(h=>h.score>=2).sort((a,b)=>b.score-a.score||a.no-b.no);
  return {peerCount:peers.length,comparison,strengths,weaknesses,rows,worst,best,parGroups,puttSave,bigHoles};
 }
-root.Golf={insights,num,mean,sd,pct,validate,dataset,metric,percentile,axes,latest,course,histories};if(typeof module!=='undefined')module.exports=root.Golf;
+// Counts are exclusive categories within one representative scorecard per player.
+function scoreDistribution(players){
+ if(!Array.isArray(players)||!players.length)return [];
+ return Array.from({length:18},(_,i)=>{const scores=players.map(p=>p.holes[i].score),counts=[scores.filter(n=>n<=-2).length,scores.filter(n=>n===-1).length,scores.filter(n=>n===0).length,scores.filter(n=>n===1).length,scores.filter(n=>n>=2).length];return {no:i+1,n:scores.length,counts};});
+}
+root.Golf={scoreDistribution,insights,num,mean,sd,pct,validate,dataset,metric,percentile,axes,latest,course,histories};if(typeof module!=='undefined')module.exports=root.Golf;
 })(typeof globalThis==='undefined'?this:globalThis);
+
