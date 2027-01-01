@@ -10,7 +10,7 @@ async function fixture(url){
  if(url.endsWith('/nasmo/123'))return fail?{ok:false,status:503}:response({holeNo:1,clubType:'DRIVER',carry:240,ballSpeed:65,videoUrl:'secret-video-value'});
  throw Error('unexpected request');
 }
-const {describeFields,createFieldAudit,courseCandidate,createTeeSource,createMediaSource}=new Function('Golf','fetch',src+';return {describeFields,createFieldAudit,courseCandidate,createTeeSource,createMediaSource}')(Golf,fixture);
+const {describeFields,createFieldAudit,courseCandidate,discoverTournamentCourse,validateCourseGroups,createTeeSource,createMediaSource}=new Function('Golf','fetch',src+';return {describeFields,createFieldAudit,courseCandidate,discoverTournamentCourse,validateCourseGroups,createTeeSource,createMediaSource}')(Golf,fixture);
 (async()=>{
  let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++};
  const tee=createTeeSource(new Map([['A',{pg:'101',uid:'private-user',holes:[{no:1}]}]]));
@@ -37,6 +37,14 @@ const {describeFields,createFieldAudit,courseCandidate,createTeeSource,createMed
  const ctrl=new AbortController();ctrl.abort();await assert.rejects(()=>tee.inspect('A',1,ctrl.signal),/CANCELLED/);n++;
  const a=createFieldAudit();a.record('카드',{scorecardInfo:{ccNo:55,userId:'private-test',avgPutting:null},scorecardHole:[{score:1}]});a.record('카드',{scorecardInfo:{ccNo:55,avgPutting:2}});const ar=a.report().groups[0];eq(ar.responses,2);eq(ar.fields.find(f=>f.path==='$.scorecardInfo.avgPutting').nonNull,1);eq(ar.fields.find(f=>f.path==='$.scorecardInfo.avgPutting').count,2);eq(JSON.stringify(ar).includes('private-test'),false);eq(ar.fields.some(f=>f.path==='$.scorecardHole[].score'),true);
  eq(courseCandidate([{ccNo:55,outCourse:'A',inCourse:'B'},{ccNo:'55',outCourse:'A',inCourse:'B'}]),{courseId:'55',courseOrder:['A','B']});eq(courseCandidate([{ccNo:55,outCourse:'A',inCourse:'B'},{ccNo:56,outCourse:'A',inCourse:'B'}]),null);eq(courseCandidate([{ccNo:55,outCourse:'A',inCourse:'A'}]),null);
+ const d=discoverTournamentCourse({ccInfo:[{tsCode:'123',ccNo:'100001081',ccName:'군산CC'}]},[{ccNo:100001081,ccName:'군산 CC - 전주/익산',outCourse:'전주',inCourse:'익산'}]);eq(d.status,'identified');eq(d.courseId,'100001081');eq(d.courseOrder,['전주','익산']);eq(d.source,'대회 요약 + 스코어카드');
+ eq(discoverTournamentCourse({ccInfo:[{tsCode:'123'}]}).courseId,null);
+ eq(discoverTournamentCourse({ccInfo:[{ccName:'군산CC'}]}).courseId,null);
+ eq(discoverTournamentCourse({ccInfo:[{ccName:'군산 CC - 전주/익산'}]}).courseId,'100001081');
+ eq(discoverTournamentCourse({ccInfo:[{ccNo:'55'}]},[{ccNo:'56'}]).status,'conflict');
+ eq(discoverTournamentCourse({ccInfo:[{ccNo:'55',outCourse:'A'}]},[{ccNo:'55',outCourse:'B',inCourse:'C'}]).status,'conflict');
+ eq(discoverTournamentCourse({ccInfo:[{ccNo:'55'},{ccNo:'56'}]}).status,'multiple-or-missing');
+ const g=[Array.from({length:9},()=>({basicPar:4})),Array.from({length:9},(_,i)=>({basicPar:i===0?3:4}))];eq(validateCourseGroups(g,[...g[1],...g[0]].map(x=>x.basicPar),null),[g[1],g[0]]);assert.throws(()=>validateCourseGroups([g[0],g[0]],Array(18).fill(4),null),/코스명\/순서 검증 불가/);n++;
  console.log(n+' schema inspection assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
