@@ -1,6 +1,16 @@
 'use strict';
 // Independent adapter, based on observed public source paths. No credentials or guessed routes.
 const Fairway='https://fairway.golfzon.com/v1/tournament/';
+// Only verified course-specific assumptions are registered. January's ID was confirmed by the operator.
+const TED_EVENTS=Object.freeze({
+ '1340303':Object.freeze({label:'2026년 12월 TED',courseId:'100000823',courseOrder:Object.freeze(['PINE','LAKE']),excludedHoles:Object.freeze([7,15]),mapCalibration:true}),
+ '1355061':Object.freeze({label:'2027년 1월 TED',courseId:null,courseOrder:null,excludedHoles:Object.freeze([]),mapCalibration:false})
+});
+const DEFAULT_TED_EVENT='1355061';
+function resolveTedEvent(value){return Object.hasOwn(TED_EVENTS,String(value))?String(value):DEFAULT_TED_EVENT;}
+function eventConfig(id){return TED_EVENTS[String(id)]||null;}
+function eventName(id,summary){return String(summary?.wtmName||eventConfig(id)?.label||'골프존 대회 '+id);}
+
 // Shared limit across ranking, scorecards, shot, course and video metadata APIs.
 // A cancelled queued operation never starts a network request.
 let apiActive=0;
@@ -80,14 +90,14 @@ async function requestShotCore(ref,no,signal,inspect=false){
   return data.map(x=>{const d=Golf.num(x.distance);const pos=shotPosition(x.x,x.y),tee=shotPosition(x.teeX,x.teeY);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):'',...(pos?{position:pos}:{}),...(tee?{teePosition:tee}:{})};});
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
-function createTeeSource(refs){
+function createTeeSource(refs,excludedHoles=[7,15]){
  // Per-hole normalized ordered shot lists shared by all selected-player analysis modes.
  // Identifiers remain only in this closure, and are not persisted.
  const cache=new Map();
  async function loadHoles(name,mode,progress=()=>{},signal,only=null){
   const ref=refs.get(name);if(!ref?.uid)throw Error('샷 조회 정보 없음');
   if(signal?.aborted)throw Error('CANCELLED');
-  const holes=ref.holes.filter(h=>h.no!==7&&h.no!==15&&(mode!=='tee'||h.par>=4)&&(only===null||h.no===only));
+  const holes=ref.holes.filter(h=>!excludedHoles.includes(h.no)&&(mode!=='tee'||h.par>=4)&&(only===null||h.no===only));
   let cursor=0,done=0;const rows=[];
   async function worker(){
    while(cursor<holes.length&&!signal?.aborted){
@@ -109,7 +119,7 @@ function createTeeSource(refs){
   maxDistance:name=>refs.get(name)?.maxDistance??null,
   async loadHole(name,no,signal){
    const ref=refs.get(name);
-   if(!ref?.uid||!Number.isInteger(no)||[7,15].includes(no)||!ref.holes.some(h=>h.no===no))throw Error('조회 가능한 홀 없음');
+   if(!ref?.uid||!Number.isInteger(no)||excludedHoles.includes(no)||!ref.holes.some(h=>h.no===no))throw Error('조회 가능한 홀 없음');
    const data=await loadHoles(name,'all',()=>{},signal,no);
    return data.rows[0];
   },
@@ -128,7 +138,7 @@ function createTeeSource(refs){
 
 const NasmoEndpoint='https://lobby.golfzon.com/v1/dotcom/nasmo/';
 const NasmoCDN='https://nasmothumbnail.golfzon.com/';
-const CourseEndpoint='https://lobby.golfzon.com/v1/dotcom/courses/course/100000823/details/hole-info';
+const CourseEndpoint='https://lobby.golfzon.com/v1/dotcom/courses/course/';
 const decimalId=x=>{const s=String(x??'');return /^\d{1,20}$/.test(s)?s:null;};
 function playerAvatar(id){const n=decimalId(id);return n?'https://i.gzcdn.net/nickimage/'+Number(n.slice(-2))+'/'+n+'_N.jpg':null;}
 function mediaPath(path){
@@ -142,8 +152,9 @@ async function publicJsonCore(url,signal){
  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 function createMediaSource(refs,wtm){
- const lists=new Map(),details=new Map();
+ const lists=new Map(),details=new Map(),config=eventConfig(wtm);
  return {
+  courseAvailable:!!config?.courseId,
   avatar:name=>refs.get(name)?.avatar??null,
   available:name=>!!refs.get(name)?.pg&&!!refs.get(name)?.user,
   async list(name,signal){
@@ -213,8 +224,8 @@ function createMediaSource(refs,wtm){
    }catch(e){if(signal?.aborted)throw Error('CANCELLED');return {list,detail:null,detailStatus:'상세 조회 실패 · '+e.message};}
   },
   async course(pars,signal){
-   if(String(wtm)!=='1340303')throw Error('코스 연결 정보 없음');
-   const data=await publicJson(CourseEndpoint,signal),groups=data?.holeInfoList;
+   if(!config?.courseId)throw Error('대회 코스 ID 미확인 · 전장 및 지도 보류');
+   const data=await publicJson(CourseEndpoint+encodeURIComponent(config.courseId)+'/details/hole-info',signal),groups=data?.holeInfoList;
    if(!Array.isArray(groups)||groups.length!==2||groups.some(g=>!Array.isArray(g)||g.length!==9)||pars.length!==18)throw Error('코스 구조 미확인');
    const length=x=>{const n=Golf.num(x);return n!==null&&n>0&&n<=1000?n:null;};
    const rows=groups.flat().map((h,i)=>({no:i+1,par:Golf.num(h?.basicPar),black:length(h?.backTee),red:length(h?.ladyTee),mapImage:courseMapUrl(h?.mapUrl)}));
@@ -242,10 +253,10 @@ function participationCounts(all,summary){
 
 // Official event ranks are not derived from representative scorecards.
 // The API returns at most an observed subset of ranked contestants, not all players.
-function normalizeDistanceRank(data,type,all,names){
+function normalizeDistanceRank(data,type,all,names,courseOrder=['PINE','LAKE']){
  const number=x=>(typeof x==='number'||typeof x==='string'&&/^\d+(?:\.\d+)?$/.test(x))&&Number.isFinite(Number(x))?Number(x):null;
  const hole=number(data?.holeNo),course=data?.courseName;
- if(![1,2].includes(type)||!Number.isInteger(hole)||hole<1||hole>9||!['PINE','LAKE'].includes(course)||!Array.isArray(data.ranks)||data.ranks.length>100)throw Error('측정 순위 구조 또는 코스 미확인');
+ if(![1,2].includes(type)||!Number.isInteger(hole)||hole<1||hole>9||(typeof course!=='string'||!course.trim()||course.length>80||(courseOrder&&!courseOrder.includes(course)))||!Array.isArray(data.ranks)||data.ranks.length>100)throw Error('측정 순위 구조 또는 코스 미확인');
  const ids=new Map(all.map((p,i)=>[String(p.userNo),i])),seen=new Set();
  const rows=data.ranks.map(r=>{
   const i=r?.userNo==null?undefined:ids.get(String(r.userNo)),rank=number(r?.rank),distance=number(r?.distance);
@@ -254,12 +265,12 @@ function normalizeDistanceRank(data,type,all,names){
  });
  rows.sort((a,b)=>a.rank-b.rank||(type===1?b.distance-a.distance:a.distance-b.distance));
  if(rows.some((r,i)=>i>0&&(type===1?r.distance>rows[i-1].distance:r.distance<rows[i-1].distance)))throw Error('측정 순위 거리 정합 오류');
- return {status:'ok',type,course,hole,overall:hole+(course==='LAKE'?9:0),rows};
+ return {status:'ok',type,course,hole,overall:courseOrder?hole+courseOrder.indexOf(course)*9:null,rows};
 }
-async function loadDistanceRanks(ts,all,names){
+async function loadDistanceRanks(ts,all,names,courseOrder=['PINE','LAKE']){
  return Promise.all([1,2].map(async type=>{
   try{const q=new URLSearchParams({tsCode:ts,type:String(type)});
-   return normalizeDistanceRank((await request('rank/distance/'+encodeURIComponent(ts)+'/'+type+'?'+q)).data,type,all,names);
+   return normalizeDistanceRank((await request('rank/distance/'+encodeURIComponent(ts)+'/'+type+'?'+q)).data,type,all,names,courseOrder);
   }catch(e){return {status:'error',type};}
  }));
 }
@@ -329,11 +340,13 @@ async function collectStrokeRanks(ts,summary,fetchPage=request){
   }
  }
  if(!exhausted&&!['repeat','probe-error'].includes(termination))throw Error('페이지 제한 도달: 전체 조회 불확실');
- if(!all.length)throw Error('조회 가능한 참가자 없음');
+ if(!all.length&&!(exhausted&&summary?.ccInfo?.length===1&&(summary.joinCount===0||summary.joinCount==='0')))throw Error('조회 가능한 참가자 없음');
  if(expected!==null&&all.length<expected)throw Error('공식 참가자 수와 순위 조회 인원 불일치: '+all.length+'/'+expected+'명');
  return {rows:all,pages,termination,complete:exhausted,expected};
 }
 async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');const s=(await request('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0]?.tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode),pagination=await collectStrokeRanks(ts,s),all=pagination.rows;
+ const config=eventConfig(wtm);
+ if(!all.length)return {empty:true,eventName:eventName(wtm,s),ranking:[],message:'공식 참가자 0명 · 아직 완료된 기록이 없습니다.'};
  const pageNote='순위 '+pagination.pages+'페이지 확인 · '+({empty:'마지막 빈 페이지 확인',repeat:'추가 페이지 중복 반환(추가 인원 미확인)','probe-error':'추가 페이지 조회 실패(추가 인원 미확인)'}[pagination.termination]||'종료 미확인')+(pagination.expected!==null&&all.length!==pagination.expected?' · 공식 요약과 순위 인원 불일치':'');
  const base=all.map((p,i)=>showNames&&typeof p.userNickname==='string'&&p.userNickname.trim()?p.userNickname.trim().slice(0,75):'참가자 '+String(i+1).padStart(2,'0'));
  const reserved=new Set(base),used=new Set();
@@ -343,11 +356,12 @@ async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{}){if
  if(!pagination.complete){participation.complete=false;participation.counts=all.map(()=>null);}
  const mediaRefs=new Map();const ranking=all.map((p,i)=>{const avatar=showNames?playerAvatar(p.userNo):null;if(showNames)mediaRefs.set(names[i],{avatar,pg:decimalId(p.pgCode),user:decimalId(p.userNo)});return {name:names[i],rank:integer(p.rank,1),score:integer(p.score),avatar,roundCount:participation.counts[i]};});
  const {counts,...participationMeta}=participation;
- onRanking(ranking,{eventName:String(s.wtmName||'TED Championships 2026'),joinCount:s.joinCount,roundCount:s.roundCount,participation:participationMeta});
- const [distanceRanks,tournamentRecords]=await Promise.all([loadDistanceRanks(ts,all,names),loadTournamentRecords(ts,s,all,names)]);
- onRanking(ranking,{eventName:String(s.wtmName||'TED Championships 2026'),joinCount:s.joinCount,roundCount:s.roundCount,participation:participationMeta,distanceRanks,tournamentRecords});
+ onRanking(ranking,{eventName:eventName(wtm,s),joinCount:s.joinCount,roundCount:s.roundCount,participation:participationMeta});
+ const [distanceRanks,tournamentRecords]=await Promise.all([loadDistanceRanks(ts,all,names,config?.courseOrder??null),loadTournamentRecords(ts,s,all,names)]);
+ onRanking(ranking,{eventName:eventName(wtm,s),joinCount:s.joinCount,roundCount:s.roundCount,participation:participationMeta,distanceRanks,tournamentRecords});
 
  // No raw identifiers leave this transient scope; aliases not stable across requests.
  let next=0,failed=0;const rounds=[],teeRefs=new Map(),failures=new Map();async function worker(){while(next<all.length){const i=next++,p=all[i];try{const data=(await request('scorecard/'+encodeURIComponent(p.pgCode)+'/'+encodeURIComponent(p.userNo))).data,si=data.scorecardInfo;const r=Golf.validate({player:names[i],roundKey:'best-'+(i+1),date:typeof si.gameDate==='string'?si.gameDate:'',officialRank:ranking[i].rank,avgDistance:si.avgDistance,fir:si.onFairway,gir:si.onGreen,holes:data.scorecardHole.map(h=>({no:h.holeNo,par:h.basicPar,score:h.score,putts:h.puttingCount}))});const rankScore=ranking[i].score;if(rankScore===null||Golf.metric(r).total!==rankScore)throw Error('순위/스코어 합계 불일치');rounds.push(r);if((typeof si.userId==='string'&&si.userId.trim()&&si.userId.length<=256)||Number.isFinite(si.userId)){const max=Golf.num(si.maxDistance);teeRefs.set(r.player,{pg:String(p.pgCode),uid:String(si.userId),holes:r.holes,maxDistance:max!==null&&max>0?max:null})}else{const max=Golf.num(si.maxDistance);if(max!==null&&max>0)teeRefs.set(r.player,{pg:null,uid:null,holes:r.holes,maxDistance:max})}}catch(e){failed++;const reason=/^HTTP \d{3}$|^TIMEOUT \(12초\)$|^NETWORK\/CORS$|^JSON 응답 오류$|^순위\/스코어 합계 불일치$/.test(e.message)?e.message:'스코어카드 구조·유효성 오류';failures.set(reason,(failures.get(reason)||0)+1);}progress(rounds.length+failed,all.length)}}
- await Promise.all(Array.from({length:3},worker));const failureText=[...failures.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,n])=>k+' '+n+'명').join(', ');if(!rounds.length)throw Error('유효한 스코어카드 없음'+(failureText?' ('+failureText+')':''));if(new Set(rounds.map(r=>r.holes.map(h=>h.par).join(','))).size!==1)throw Error('코스 Par 배열 불일치: 상세 비교 보류');rounds.sort((a,b)=>(a.officialRank??Infinity)-(b.officialRank??Infinity)||Number(a.roundKey.slice(5))-Number(b.roundKey.slice(5)));const snapshotEligible=pagination.complete&&showNames===true&&ranking.every(r=>r.rank!==null&&r.score!==null)&&failed===0&&rounds.length===all.length&&all.every(p=>typeof p.userNickname==='string'&&p.userNickname.trim().length>0&&p.userNickname.trim().length<=75)&&new Set(all.map(p=>p.userNickname.trim())).size===all.length;return {mediaSource:createMediaSource(mediaRefs,wtm),teeSource:createTeeSource(teeRefs),snapshotEligible,ranking,participation:participationMeta,distanceRanks,tournamentRecords,dataset:Golf.dataset({schemaVersion:1,kind:'best',eventName:String(s.wtmName||'TED Championships 2026'),courseKey:ts,rounds}),message:`유효 ${rounds.length}/${all.length}명 · 실패 ${failed}명${failureText?' ('+failureText+')':''} · 공식 요약 참가 ${s.joinCount??'미확인'}명 · ${pageNote} · 전체 이력 아님 · 첫 번째 코스 기준 · 별칭/동명 구분 번호는 조회 순서 기준`};}
+ await Promise.all(Array.from({length:3},worker));const failureText=[...failures.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,n])=>k+' '+n+'명').join(', ');if(!rounds.length)throw Error('유효한 스코어카드 없음'+(failureText?' ('+failureText+')':''));if(new Set(rounds.map(r=>r.holes.map(h=>h.par).join(','))).size!==1)throw Error('코스 Par 배열 불일치: 상세 비교 보류');rounds.sort((a,b)=>(a.officialRank??Infinity)-(b.officialRank??Infinity)||Number(a.roundKey.slice(5))-Number(b.roundKey.slice(5)));const snapshotEligible=pagination.complete&&showNames===true&&ranking.every(r=>r.rank!==null&&r.score!==null)&&failed===0&&rounds.length===all.length&&all.every(p=>typeof p.userNickname==='string'&&p.userNickname.trim().length>0&&p.userNickname.trim().length<=75)&&new Set(all.map(p=>p.userNickname.trim())).size===all.length;return {mediaSource:createMediaSource(mediaRefs,wtm),teeSource:createTeeSource(teeRefs,config?.excludedHoles??[]),snapshotEligible,ranking,participation:participationMeta,distanceRanks,tournamentRecords,dataset:Golf.dataset({schemaVersion:1,kind:'best',eventName:eventName(wtm,s),courseKey:ts,rounds}),message:`유효 ${rounds.length}/${all.length}명 · 실패 ${failed}명${failureText?' ('+failureText+')':''} · 공식 요약 참가 ${s.joinCount??'미확인'}명 · ${pageNote} · 전체 이력 아님 · 첫 번째 코스 기준 · 별칭/동명 구분 번호는 조회 순서 기준`};}
+
 
