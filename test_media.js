@@ -5,7 +5,7 @@ const eq=(a,b)=>{assert.deepEqual(a,b);count++};
 const response=data=>({ok:true,json:async()=>data});
 async function fetchFixture(url){
  requests.push(url);
- if(url.includes('/details/hole-info'))return response({holeInfoList:Array.from({length:2},(_,g)=>Array.from({length:9},(_,i)=>({...(labels?{courseName:g===0?'B':'A'}:{}),basicPar:badPar&&g===0&&i===0?3:4,backTee:400+g*10+i,ladyTee:g===1&&i===8?null:320+i})))});
+ if(url.includes('/details/hole-info'))return response({holeInfoList:Array.from({length:2},(_,g)=>Array.from({length:9},(_,i)=>({...(labels?{courseName:g===0?'B':'A'}:{}),basicPar:badPar&&g===0&&i===0?3:4,backTee:400+g*10+i,...(g===0?{whiteTee:350+i}:{}),ladyTee:g===1&&i===8?null:320+i})))});
  if(url.endsWith('/nasmo/tournament/101/11'))return response([{holeNo:2,nasmoSeq:123,tournamentNasmoSeq:123},{holeNo:1,nasmoSeq:124,tournamentNasmoSeq:125},{holeNo:19,nasmoSeq:126},{holeNo:3,nasmoSeq:'bad/path'}]);
  if(url.endsWith('/nasmo/tournament/102/12'))return response([]);
  if(url.endsWith('/nasmo/124'))return response({holeNo:1,clubType:'DRIVER',carry:220,imagePath:'images/a.jpg',moviePath:badPath?'//evil.example/video.mp4':'clips/a.mp4'});
@@ -27,7 +27,7 @@ const {createMediaSource,playerAvatar,mediaPath}=new Function('Golf','fetch',src
  await assert.rejects(()=>m.clip('A','125'),/홀 불일치/);count++;
  await assert.rejects(()=>m.clip('B','124'),/선택 영상 없음/);count++;
  eq(await m.list('B'),[]);eq(requests.length,5);
- const pars=Array(18).fill(4),course=await m.course(pars);eq(course.length,18);eq(course[0].black,400);eq(course[9].black,410);eq(course[17].red,null);eq(course.slice(0,9).reduce((s,h)=>s+h.black,0),3636);
+ const pars=Array(18).fill(4),course=await m.course(pars);eq(course.length,18);eq(course[0].black,400);eq(course[0].white,350);eq(course[9].white,null);eq(course[9].black,410);eq(course[17].red,null);eq(course.slice(0,9).reduce((s,h)=>s+h.black,0),3636);
  badPar=true;await assert.rejects(()=>m.course(pars),/Par 배열 불일치/);count++;
  badPar=false;const candidate=createMediaSource(new Map(),'1354834',{courseId:'55',courseOrder:['A','B']});eq(candidate.courseAvailable,true);await assert.rejects(()=>candidate.course(pars),/코스명\/순서 검증 불가/);count++;labels=true;const newCourse=await candidate.course(pars);eq(newCourse[0].black,410);eq(newCourse[9].black,400);
  const ctrl=new AbortController();ctrl.abort();await assert.rejects(()=>m.list('A',ctrl.signal),/CANCELLED/);count++;
