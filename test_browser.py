@@ -495,6 +495,24 @@ with sync_playwright() as p:
  assert media.locator('#clubSampleResult').inner_text()==''
  assert media.locator('#landingSampleResult').inner_text()==''
  assert not media_errors,media_errors
+ # R11: synthetic map + three independently identified raw/map pairs.
+ media.evaluate("""()=>{
+  const r={status:'ok',shots:[{teePosition:[100,100],position:[300,100]},{position:[200,170]}]};
+  renderUncalibratedShotMap({no:1},r,document.getElementById('holeMapBody'));
+ }""")
+ media.wait_for_function("document.querySelector('#holeMapBody img')?.naturalWidth===351")
+ media.locator('#holeMapBody summary').first.click()
+ im=media.locator('#holeMapBody img')
+ for x,y in [(100,400),(100,200),(170,300)]:
+  media.wait_for_function("!document.getElementById('shotCalPoint').disabled")
+  box=im.bounding_box()
+  im.click(position={'x':x*box['width']/351,'y':y*box['height']/541})
+ assert '수동 근사 보정 통과' in media.locator('#shotCalResult').inner_text()
+ media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('수동 근사 보정')")
+ assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==3
+ media.locator('#shotCalReset').click()
+ assert '최소 3개' in media.locator('#shotCalResult').text_content()
+ assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==0
  media.close()
  # R7 event switching, query identity and legacy storage isolation.
  monthly=b.new_page(viewport={'width':1360,'height':1000})
