@@ -17,6 +17,20 @@ with sync_playwright() as p:
   html,n=re.subn(r'<script src="'+re.escape(name)+r'(?:\?[^" ]*)?"></script>',lambda _: '<script>'+ (base/name).read_text()+'</script>',html)
   assert n==1,name
  page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/?event=1340303');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#competitionPanel').count()==0;assert page.locator('#recommendedRivals button').count()==3
+ # R13: data-first dashboard and no scrambling metrics.
+ assert page.locator('#overviewKpis .kpi').count()==4
+ assert page.locator('.masthead').bounding_box()['height']<95
+ assert page.locator('#overviewKpis').is_visible()
+ page.locator('[data-view=personal]').click()
+ assert page.locator('#radar svg text').count()==6
+ assert '스크램블링' not in page.locator('#view-personal').inner_text()
+ assert '파 이하 비율' in page.locator('#radar').inner_text()
+ page.locator('[data-jump-panel=holeShotPanel]').click()
+ assert page.locator('#holeShotPanel').evaluate('e=>e.open')
+ page.locator('[data-view=compare]').click()
+ assert '스크램블링' not in page.locator('#versus').inner_text()
+ page.locator('[data-view=overview]').click()
+ assert '리커버리 마스터' not in page.locator('#awards').inner_text()
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
  assert page.locator('#courseSort').input_value()=='hole'
