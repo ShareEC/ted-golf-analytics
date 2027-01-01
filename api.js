@@ -450,3 +450,50 @@ async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{},aud
  await Promise.all(Array.from({length:3},worker));const failureText=[...failures.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,n])=>k+' '+n+'명').join(', ');if(!rounds.length)throw Error('유효한 스코어카드 없음'+(failureText?' ('+failureText+')':''));if(new Set(rounds.map(r=>r.holes.map(h=>h.par).join(','))).size!==1)throw Error('코스 Par 배열 불일치: 상세 비교 보류');rounds.sort((a,b)=>(a.officialRank??Infinity)-(b.officialRank??Infinity)||Number(a.roundKey.slice(5))-Number(b.roundKey.slice(5)));const courseInfo=discoverTournamentCourse(s,cards);onCourse(courseInfo);const snapshotEligible=pagination.complete&&showNames===true&&ranking.every(r=>r.rank!==null&&r.score!==null)&&failed===0&&rounds.length===all.length&&all.every(p=>typeof p.userNickname==='string'&&p.userNickname.trim().length>0&&p.userNickname.trim().length<=75)&&new Set(all.map(p=>p.userNickname.trim())).size===all.length;return {courseInfo,mediaSource:createMediaSource(mediaRefs,wtm,courseInfo.status==='identified'?courseInfo:null,audit),teeSource:createTeeSource(teeRefs,config?.excludedHoles??[],audit),snapshotEligible,ranking,participation:participationMeta,distanceRanks,tournamentRecords,dataset:Golf.dataset({schemaVersion:1,kind:'best',eventName:eventName(wtm,s),courseKey:ts,rounds}),message:`유효 ${rounds.length}/${all.length}명 · 실패 ${failed}명${failureText?' ('+failureText+')':''} · 공식 요약 참가 ${s.joinCount??'미확인'}명 · ${pageNote} · 전체 이력 아님 · 첫 번째 코스 기준 · 별칭/동명 구분 번호는 조회 순서 기준`};}
 
 
+
+// R16: independent season comparison. Rank API for all months, scorecards only for the chosen account.
+async function loadSeasonComparison(fetchPage=request){
+ const ids=Object.keys(TED_EVENTS).sort((a,b)=>Number(a)-Number(b));
+ const int=(v,min=-Infinity)=>{const n=Golf.num(v);return Number.isInteger(n)&&n>=min?n:null;};
+ const months=await Promise.all(ids.map(async id=>{
+  const label=eventConfig(id).label;
+  try{
+   const summary=(await fetchPage('info/'+id+'/summary')).data;
+   if(!summary||!Array.isArray(summary.ccInfo)||summary.ccInfo.length!==1||!summary.ccInfo[0]?.tsCode)throw Error('단일 코스 확인 불가');
+   const result=await collectStrokeRanks(String(summary.ccInfo[0].tsCode),summary,fetchPage);
+   const rows=result.rows.map(p=>({key:decimalId(p.userNo),pg:decimalId(p.pgCode),name:typeof p.userNickname==='string'?p.userNickname.trim().slice(0,75):'',rank:int(p.rank,1),score:int(p.score)}));
+   const scores=rows.map(r=>r.score).filter(Number.isFinite);
+   const best=scores.length?Math.min(...scores):null;
+   return {id,label,rows,summary:{id,label,complete:result.complete,observed:rows.length,expected:int(summary.joinCount,0),valid:scores.length,average:Golf.mean(scores),best,leaders:rows.filter(r=>r.score!==null&&r.score===best).map(r=>r.name||'닉네임 미확인')}};
+  }catch(e){return {id,label,rows:[],summary:{id,label,error:true}};}
+ }));
+ const accounts=new Map();
+ for(const m of months)for(const r of m.rows)if(r.key&&r.name){if(!accounts.has(r.key))accounts.set(r.key,{key:r.key,name:r.name,count:0});const a=accounts.get(r.key);a.name=r.name;a.count++;}
+ const players=[...accounts.values()].sort((a,b)=>a.name.localeCompare(b.name,'ko')||b.count-a.count);
+ const names=players.map(p=>p.name);
+ const options=players.map((p,i)=>({index:i,name:p.name,label:p.name+(names.filter(n=>n===p.name).length>1?' (동명 '+(names.slice(0,i+1).filter(n=>n===p.name).length)+')':''),count:p.count}));
+ const cache=new Map();
+ async function player(index){
+  if(!Number.isInteger(index)||!players[index])return [];
+  if(cache.has(index))return cache.get(index);
+  const key=players[index].key;
+  const rows=await Promise.all(months.map(async m=>{
+   const base={id:m.id,label:m.label,complete:m.summary.complete,observed:m.summary.observed};
+   if(m.summary.error)return {...base,status:'error'};
+   const r=m.rows.find(x=>x.key===key);
+   if(!r)return {...base,status:m.summary.complete?'absent':'unknown'};
+   const known={...base,status:'rank',name:r.name,rank:r.rank,score:r.score};
+   if(!r.pg||r.score===null)return known;
+   try{
+    const data=(await fetchPage('scorecard/'+encodeURIComponent(r.pg)+'/'+encodeURIComponent(key))).data,si=data.scorecardInfo;
+    const v=Golf.validate({player:r.name||'닉네임 미확인',roundKey:'season-'+m.id,date:typeof si.gameDate==='string'?si.gameDate:'',avgDistance:si.avgDistance,fir:si.onFairway,gir:si.onGreen,holes:data.scorecardHole.map(h=>({no:h.holeNo,par:h.basicPar,score:h.score,putts:h.puttingCount}))});
+    const x=Golf.metric(v);if(x.total!==r.score)return known;
+    return {...known,status:'card',distance:x.avgDistance>0?x.avgDistance:null,fir:x.fir,gir:x.gir,putts:x.putts,birdies:x.holes.filter(h=>h.score<0).length,parSave:x.parSave,three:x.three};
+   }catch(e){return known;}
+  }));
+  // Only cache fully resolved scorecards and conclusively absent months; failed cards can be retried.
+  if(rows.every(r=>r.status==='card'||r.status==='absent'))cache.set(index,rows);
+  return rows;
+ }
+ return {months:months.map(m=>m.summary),options,player};
+}
