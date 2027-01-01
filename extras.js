@@ -248,6 +248,17 @@ function rawShotPoints(shots){
 }
 // Two independent points determine a similarity transform; a third non-collinear
 // point checks rotation/reflection. No fit is accepted based on two points alone.
+function calibrationCapture(eventId,course,shotRows,courseRows,courseStatus){
+ const map=new Map((courseRows||[]).map(h=>[h.no,h]));
+ const rows=Array.from({length:18},(_,i)=>{
+  const no=i+1,r=shotRows.find(h=>h.no===no),m=map.get(no);
+  return {no,par:r?.par??m?.par??null,status:r?.status??'not-requested',
+   reason:r?.status==='error'&&/^(HTTP \d{3}|NETWORK\/CORS|TIMEOUT|JSON 오류|샷 응답 형식 미확인)$/.test(r.reason)?r.reason:null,
+   map:m?{image:m.mapImage,black:m.black,white:m.white,coordinateCandidates:m.coordinateCandidates||{}}:null,
+   shots:(r?.shots||[]).map((s,i)=>({index:i+1,teePosition:s.teePosition||null,position:s.position||null,distance:Number.isFinite(s.distance)?s.distance:null,ground:teeGround(s.ground)}))};
+ });
+ return {schemaVersion:1,purpose:'shot-map-calibration',eventId:String(eventId),courseId:course?.courseId||null,courseOrder:course?.courseOrder||null,courseStatus,coordinateUnits:'unverified',rows,coverage:{shotHoles:rows.filter(h=>h.shots.some(s=>s.position)).length,mapHoles:rows.filter(h=>h.map?.image).length,teeHoles:rows.filter(h=>h.shots.some(s=>s.teePosition)).length}};
+}
 function fitShotCalibration(pairs){
  if(!Array.isArray(pairs)||pairs.length<3)return {ok:false,reason:'need3'};
  const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
@@ -305,6 +316,6 @@ function holeVideoCandidates(shots,clips){
  const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
  return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
 }
-root.Extras={rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 
