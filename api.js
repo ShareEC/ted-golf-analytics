@@ -134,6 +134,24 @@ function shotPosition(x,y){
  const a=Golf.num(x),b=Golf.num(y);
  return a!==null&&b!==null&&Math.abs(a)<=1e7&&Math.abs(b)<=1e7?[a,b]:null;
 }
+// Export only numerical coordinate candidates, never arbitrary course API fields.
+function courseCoordinateCandidates(h){
+ const out={};
+ const axis=/^(?:(?:black|back|white|lady|red|front|tee|green|pin|hole|cup|center|map|world|origin|start|end|target|landing|fairway)(?:Tee|Position|Pos|Point|Coord|Coordinate|Center|Map|World)?)*(?:X|Y|Z)$/i;
+ const branch=/^(?:black|back|white|lady|red|front|tee|green|pin|hole|cup|center|map|world|origin|start|end|target|landing|fairway)(?:Tee|Position|Pos|Point|Coord|Coordinate|Center|Map|World|Info|List)?$/i;
+ const numeric=x=>(typeof x==='number'||typeof x==='string'&&/^-?\d+(?:\.\d+)?$/.test(x))&&Number.isFinite(Number(x))&&Math.abs(Number(x))<=1e7;
+ function scan(obj,path,depth){
+  if(!obj||typeof obj!=='object'||Array.isArray(obj)||depth>3)return;
+  for(const [k,v] of Object.entries(obj)){
+   if(Object.keys(out).length>=100)break;
+   const key=path?path+'.'+k:k;
+   if(axis.test(k)&&numeric(v))out[key]=Number(v);
+   else if(branch.test(k)&&v&&typeof v==='object'&&!Array.isArray(v))scan(v,key,depth+1);
+   else if(branch.test(k)&&Array.isArray(v)&&v.length>=2&&v.length<=3&&v.every(numeric))out[key]=v.map(Number);
+  }
+ }
+ scan(h,'',0);return out;
+}
 function courseMapUrl(path){
  if(typeof path!=='string'||!/^\/[A-Za-z0-9_/-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)||path.length>400||path.includes('//'))return null;
  return 'https://i.gzcdn.net/images/cc'+path;
@@ -217,7 +235,7 @@ async function publicJsonCore(url,signal){
 function createMediaSource(refs,wtm,candidate=null,audit=null){
  const lists=new Map(),details=new Map(),config=eventConfig(wtm),known=!!config?.courseId,courseId=known?config.courseId:candidate?.courseId,courseOrder=known?config.courseOrder:candidate?.courseOrder;
  return {
-  courseAvailable:!!courseId,courseOrder,courseCandidate:!known&&!!courseId,
+  courseAvailable:!!courseId,courseId:courseId||null,courseOrder,courseCandidate:!known&&!!courseId,
   avatar:name=>refs.get(name)?.avatar??null,
   available:name=>!!refs.get(name)?.pg&&!!refs.get(name)?.user,
   async list(name,signal){
@@ -286,14 +304,14 @@ function createMediaSource(refs,wtm,candidate=null,audit=null){
     return {list,detail:describeFields(raw),detailStatus:'선택 홀 첫 영상 1개'};
    }catch(e){if(signal?.aborted)throw Error('CANCELLED');return {list,detail:null,detailStatus:'상세 조회 실패 · '+e.message};}
   },
-  async course(pars,signal){
+  async course(pars,signal,includeCoords=false){
    if(!courseId)throw Error('대회 코스 ID 미확인 · 전장 및 지도 보류');
    const data=await publicJson(CourseEndpoint+encodeURIComponent(courseId)+'/details/hole-info',signal);if(audit)audit.record('코스 제원',data);let groups=data?.holeInfoList;
    if(!Array.isArray(groups)||groups.length!==2||groups.some(g=>!Array.isArray(g)||g.length!==9)||pars.length!==18)throw Error('코스 구조 미확인');
    // Use explicit group labels when available, otherwise require unique matching 18-hole Par order.
    if(!known)groups=validateCourseGroups(groups,pars,courseOrder);
    const length=x=>{const n=Golf.num(x);return n!==null&&n>0&&n<=1000?n:null;};
-   const rows=groups.flat().map((h,i)=>({no:i+1,par:Golf.num(h?.basicPar),black:length(h?.backTee),white:length(h?.whiteTee),red:length(h?.ladyTee),mapImage:courseMapUrl(h?.mapUrl)}));
+   const rows=groups.flat().map((h,i)=>({no:i+1,par:Golf.num(h?.basicPar),black:length(h?.backTee),white:length(h?.whiteTee),red:length(h?.ladyTee),mapImage:courseMapUrl(h?.mapUrl),...(includeCoords?{coordinateCandidates:courseCoordinateCandidates(h)}:{})}));
    if(rows.some((h,i)=>h.par!==pars[i]))throw Error('코스 Par 배열 불일치');
    return rows;
   }
