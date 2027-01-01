@@ -240,6 +240,37 @@ function shotMapGeometry(no,shots,reference='black'){
  return {points:pts.filter(Boolean),segments,expected:shots.length,valid:pts.filter(Boolean).length-1};
 }
 
+// Unknown courses: raw coordinates are kept separate from map coordinates.
+function rawShotPoints(shots){
+ const valid=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e7);
+ if(!Array.isArray(shots)||!shots.length)return [];
+ return [{index:0,position:shots[0]?.teePosition},...shots.map((s,i)=>({index:i+1,position:s.position,ground:s.ground,distance:s.distance}))].filter(p=>valid(p.position));
+}
+// Two independent points determine a similarity transform; a third non-collinear
+// point checks rotation/reflection. No fit is accepted based on two points alone.
+function fitShotCalibration(pairs){
+ if(!Array.isArray(pairs)||pairs.length<3)return {ok:false,reason:'need3'};
+ const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+ if(pairs.some(p=>!valid(p.raw)||!valid(p.map)||p.map[0]<0||p.map[0]>351||p.map[1]<0||p.map[1]>541))return {ok:false,reason:'invalid'};
+ const [p,q,r]=pairs;
+ const dx=q.raw[0]-p.raw[0],dy=q.raw[1]-p.raw[1],den=dx*dx+dy*dy;
+ const ex=q.map[0]-p.map[0],ey=q.map[1]-p.map[1],mapLen=Math.hypot(ex,ey);
+ const rx=r.raw[0]-p.raw[0],ry=r.raw[1]-p.raw[1],cross=Math.abs(dx*ry-dy*rx);
+ if(den<1e-8||mapLen<25||cross/Math.sqrt(den)<.08*Math.sqrt(den))return {ok:false,reason:'degenerate'};
+ const fits=[1,-1].map(flip=>{
+  const a=(dx*ex+flip*dy*ey)/den,b=(dx*ey-flip*dy*ex)/den;
+  const tx=p.map[0]-a*p.raw[0]+b*flip*p.raw[1],ty=p.map[1]-b*p.raw[0]-a*flip*p.raw[1];
+  const f={a,b,flip,tx,ty};
+  const error=Math.max(...pairs.slice(2).map(k=>{const [x,y]=projectShotCalibration(k.raw,f);return Math.hypot(x-k.map[0],y-k.map[1]);}));
+  return {...f,error};
+ }).sort((a,b)=>a.error-b.error);
+ if(fits[0].error>12)return {ok:false,reason:'residual',error:fits[0].error};
+ if(fits[1].error-fits[0].error<6)return {ok:false,reason:'ambiguous',error:fits[0].error};
+ return {ok:true,...fits[0]};
+}
+function projectShotCalibration(raw,f){
+ const [x,y]=raw;return [f.a*x-f.b*f.flip*y+f.tx,f.b*x+f.a*f.flip*y+f.ty];
+}
 function clubSampleSummary(data){
  const G=root.Golf,clubs=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'],rows=data.rows.filter(r=>r.status==='ok');
  const groups=[...clubs,null].map(club=>{
@@ -274,5 +305,6 @@ function holeVideoCandidates(shots,clips){
  const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
  return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
 }
-root.Extras={holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
+
