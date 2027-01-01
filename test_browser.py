@@ -553,6 +553,31 @@ with sync_playwright() as p:
  assert any('/1354834/summary' in u for u in event_requests)
  assert any('/1340303/summary' in u for u in event_requests)
  monthly.close()
+ # R12: new-event 18-hole capture is manual-only; no player IDs in export.
+ capture=b.new_page(viewport={'width':390,'height':844})
+ capture.route('https://capture-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ capture.route('https://fairway.golfzon.com/**',tee_response)
+ capture.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
+ capture_requests=[]
+ def capture_response(route):
+  capture_requests.append(route.request.url)
+  route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'userId':'PRIVATE_TEST'}])
+ capture.route('https://lobby.golfzon.com/**',capture_response)
+ capture.goto('https://capture-test.invalid/?event=1354834&tools=1')
+ capture.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
+ capture.locator('[data-view=personal]').click()
+ assert capture_requests==[]
+ capture.locator('#calibrationPanel > summary').click()
+ capture.locator('#calibrationLoad').click()
+ capture.wait_for_function("document.getElementById('calibrationOutput').value.length>0")
+ export=json.loads(capture.locator('#calibrationOutput').input_value())
+ assert export['eventId']=='1354834' and export['coverage']['shotHoles']==18
+ assert export['coverage']['mapHoles']==0 and len(capture_requests)==18
+ assert 'PRIVATE_TEST' not in json.dumps(export) and 'test-uid' not in json.dumps(export)
+ assert export['rows'][0]['shots'][0]['teePosition']==[6000,6000]
+ capture.locator('#player').select_option('2')
+ assert capture.locator('#calibrationOutput').input_value()==''
+ capture.close()
  b.close()
 
 
