@@ -124,7 +124,7 @@ with sync_playwright() as p:
  assert page.locator('#matchplay .scorecell').count()==18
  assert page.locator('#dream .scorecell').count()==18
  assert page.locator('[data-view=battle], #teamBattle, #partnerPanel, #partnerResults').count()==0
- assert page.locator('#viewNav [data-view]').count()==5
+ assert page.locator('#viewNav [data-view]').count()==6
  page.locator('[data-view=info]').click();assert page.locator('#qualityPanel').is_visible();assert page.locator('#analysisCatalog').is_visible();page.locator('[data-view=overview]').click()
  assert page.locator('#qualityPanel').is_hidden()
  page.locator('[data-view=course]').click();assert page.locator('#dreamPanel').is_visible()
@@ -174,11 +174,13 @@ with sync_playwright() as p:
 
  for view in ['overview','personal','compare','course']:
   page.locator('[data-view='+view+']').click();assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),view
- for width in [320,360,390,768,1024,1360]:
+ for width in [320,360,390,768,1024,1360,1920,2560]:
   page.set_viewport_size({'width':width,'height':844})
-  for view in ['overview','personal','compare','course']:
+  for view in ['overview','personal','compare','course','season','info']:
    page.locator('[data-view='+view+']').click()
    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width,view)
+   assert page.locator('#dashboardScroll').evaluate('e=>e.getBoundingClientRect().width>=document.querySelector("main").getBoundingClientRect().width-50'), (width,view,'dashboard width')
+   assert page.locator('#view-'+view).evaluate('e=>e.getBoundingClientRect().width>=document.getElementById("dashboardScroll").clientWidth-24'), (width,view,'view width')
  page.set_viewport_size({'width':390,'height':844})
  page.locator('[data-view=overview]').click();page.screenshot(path=str(output/'mobile.png'),full_page=True)
  # Mock response to test adapter contract; not live verification.
@@ -190,6 +192,17 @@ with sync_playwright() as p:
   else: data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':0,'puttingCount':2} for i in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
  page.unroute('https://fairway.golfzon.com/**');page.route('https://fairway.golfzon.com/**',respond)
+ page.locator('[data-view=season]').click();page.locator('#seasonLoad').click()
+ page.wait_for_function("!document.getElementById('seasonLoad').disabled")
+ assert page.locator('#seasonSummary .season-month').count()==2
+ assert page.locator('#seasonPlayer option').count()==4
+ page.locator('#seasonPlayer').select_option('0')
+ page.wait_for_function("document.getElementById('seasonPlayerStatus').textContent.includes('2/2')")
+ assert '36타' in page.locator('#seasonPlayerRows').inner_text()
+ assert '테스트1' in page.locator('#seasonPlayerRows').inner_text()
+ page.screenshot(path=str(output/'season-mobile.png'),full_page=True)
+ page.locator('[data-view=overview]').click()
+ 
  page.reload();page.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST')")
  assert page.locator('#player option').count()==3
  assert '테스트1' in page.locator('#player').inner_text()
@@ -570,6 +583,7 @@ with sync_playwright() as p:
  assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1354834')
  assert monthly.locator('#views').is_hidden()
  monthly.locator('#dataInfoButton').click();assert monthly.locator('#analysisCatalog').is_visible()
+ monthly.locator('#seasonEntry').click();assert monthly.locator('#view-season').is_visible();monthly.locator('#seasonLoad').click();monthly.wait_for_function("!document.getElementById('seasonLoad').disabled");assert monthly.locator('#seasonSummary .season-month').count()==2;assert monthly.locator('#seasonPlayer').is_disabled();monthly.locator('#seasonEntry').click();assert monthly.locator('#views').is_hidden()
  assert monthly.locator('#holeShotSelect option[value="7"]').text_content()=='7H'
  monthly.evaluate("localStorage.setItem('ted-golf-1340303-snapshots-v1','legacy-test')")
  monthly.locator('#eventSelect').select_option('1340303')
