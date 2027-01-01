@@ -6,7 +6,7 @@ function cardRecords(p){
  if(!data)return {best,official:[],note:'대회 공식 기록 미연결'};
  const h=data.holeinone,n=h.rows.filter(r=>r.name===p.player).length,exact=h.complete&&h.matched===h.rows.length;
  const official=[['누적 홀인원',exact?n+'회':n?n+'회 이상':'미확인']];
- for(const r of data.multiple.filter(x=>x.mode==='accumulation')){
+ for(const r of data.multiple.filter(x=>x.mode==='accumulation'&&[1,2].includes(x.type))){
   const row=r.rows.find(x=>x.name===p.player);official.push(['누적 '+multiLabels[r.type-1],row?row.count+'개 · '+row.rank+'위': '미확인']);
  }
  for(const r of officialDistanceRanks||[]){const row=r.status==='ok'?r.rows.find(x=>x.name===p.player):null;official.push([distanceEventLabel(r.type),row?fmt(row.distance,2)+'m · '+row.rank+'위':'미확인']);}
@@ -45,3 +45,4 @@ function exportPlayerCard(){
 }
 document.getElementById('downloadCard').addEventListener('click',exportPlayerCard);
 document.getElementById('cardTheme').addEventListener('change',()=>{if(ms?.length)renderPlayerCard(ms[+$('player').value]||ms[0])});
+
