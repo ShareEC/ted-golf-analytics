@@ -5,7 +5,7 @@
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="#0d3b2b" name="theme-color"/>
-<title>TED Golf Analytics v1.0.0-rc.9</title>
+<title>TED Golf Analytics v1.0.0-rc.10</title>
 <style>
 /* ============================================================
    TED Golf Analytics: "yardage book" theme
@@ -628,7 +628,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <p class="event">TED Championships / Analytics Lab</p>
 <h1>TED Golf Analytics</h1>
 <p class="lede">내 기록을 발견하고, 라이벌과 비교하며 개인 경기력을 높이는 대회 분석.</p>
-<div class="masthead-links"><a id="officialEventLink" href="https://www.golfzon.com/tournament/glf/view?wtm_code=1354834" rel="noopener noreferrer" target="_blank">선택 대회 골프존 상세 ↗</a><span class="version">v1.0.0-rc.9 비공식 분석</span></div>
+<div class="masthead-links"><a id="officialEventLink" href="https://www.golfzon.com/tournament/glf/view?wtm_code=1354834" rel="noopener noreferrer" target="_blank">선택 대회 골프존 상세 ↗</a><span class="version">v1.0.0-rc.10 비공식 분석</span></div>
 </div>
 <svg aria-hidden="true" class="holemap" focusable="false" viewBox="0 0 520 330">
 <defs>
@@ -666,9 +666,9 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 </header>
 <main>
 <section class="panel" id="dataPanel">
-<div class="data-head"><h2>대회 데이터 <small style="font-size:11px;font-weight:400;color:var(--muted)">R7 · 월별 대회</small></h2><span class="mode" id="mode">연결 준비</span><button class="primary" id="live" type="button">새로고침</button></div>
+<div class="data-head"><h2>대회 데이터 <small style="font-size:11px;font-weight:400;color:var(--muted)">R10 · 코스 자동 식별</small></h2><span class="mode" id="mode">연결 준비</span><button class="primary" id="live" type="button">새로고침</button></div>
 <div class="controls" style="margin-top:12px"><label>대회 선택 <select id="eventSelect"><option value="1354834">2027년 1월 TED</option><option value="1340303">2026년 12월 TED</option></select></label><span id="eventContext" class="small"></span></div><div id="status" role="status" aria-live="polite">대회 데이터를 불러오는 중입니다.</div>
-<div class="small" id="scope"></div>
+<div class="small" id="scope"></div><p class="small" id="eventCourseInfo" role="status" aria-live="polite"></p><p class="small" id="eventCourseCandidate" hidden>골프존 공개 코스 후보: <a href="https://www.golfzon.com/course/detail/100001081" target="_blank" rel="noopener noreferrer">군산CC 전주/익산 (100001081)</a> · 이 대회의 실제 코스 ID 확인 전 자동 지정하지 않음</p>
 <div id="sourceTools" hidden><details class="detail-panel" id="fieldAuditPanel"><summary>원본 API 필드 조사</summary><p class="small" id="fieldAuditStatus"></p><p class="small">대회 요약·순위·공식 기록·스코어카드·검증된 코스 제원 응답의 필드명, 자료형, 관측 횟수 및 비null 횟수만 정리합니다. 내 기록에서 조회한 샷·나스모 응답도 반영됩니다. 결과 복사 시 최신 관측을 반영합니다. 원본 값 및 개인 식별번호는 기록하지 않습니다.</p><button id="fieldAuditCopy" type="button" disabled>필드 구조 복사</button><textarea id="fieldAuditOutput" readonly rows="8" aria-label="API 필드 조사 결과" style="width:100%;max-width:100%"></textarea></details><div class="controls"><button id="demo" type="button">가상 데이터 체험</button><button id="import" type="button">승인 JSON 가져오기</button><input accept=".json,application/json" hidden id="file" type="file"/></div></div>
 </section>
 <details class="panel detail-panel" id="analysisCatalog"><summary><span class="detail-title">TED 추가 분석 기록 목록</span><span class="detail-hint">계산 · 샷 API · 검증 보류</span></summary><div class="detail-body">
@@ -741,7 +741,7 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 
 </div>
 <div class="view" data-page="course" hidden="" id="view-course">
-<section class="panel" id="coursePanel"><h2>코스 공략 노트</h2><div class="sectionhead course-length-head"><h3>코스 전장</h3><button id="courseLengthLoad" type="button" disabled>코스 길이 다시 조회</button></div><p class="small" id="courseLengthStatus" role="status" aria-live="polite"></p><div id="courseLengthTotals"></div><p class="small" id="courseInfoNotice"></p><p class="small">원본 코스 API의 블랙(backTee)·레드(ladyTee) 제원입니다. 확인된 대회 코스 순서를 사용하며 실제 대회 티 위치, 화이트 티 길이, 게임 내 보정 거리는 확인되지 않았습니다. 누락된 길이는 합계에 임의로 포함하지 않습니다.</p>
+<section class="panel" id="coursePanel"><h2>코스 공략 노트</h2><div class="sectionhead course-length-head"><h3>코스 전장</h3><button id="courseLengthLoad" type="button" disabled>코스 길이 다시 조회</button></div><p class="small" id="courseLengthStatus" role="status" aria-live="polite"></p><div id="courseLengthTotals"></div><p class="small" id="courseInfoNotice"></p><p class="small">원본 코스 API에서 확인된 티별 제원만 표시합니다. 1월은 블랙·화이트 기준, 12월은 기존 블랙·레드 기준입니다. 화이트 정보가 없으면 레드로 대체하지 않습니다. 누락된 길이는 합계에 포함하지 않으며 실제 사용 티·게임 보정 거리와 다를 수 있습니다.</p>
 <section id="courseDistancePanel" hidden><h3>대회 지정 측정 홀</h3><div class="grid" id="courseDistanceRows"></div></section><section id="courseTeePanel" style="margin:16px 0"><h3>홀별 티샷 거리 비교</h3><div class="controls"><label>비교 홀 <select id="courseTeeHole" disabled></select></label><button id="courseTeeLoad" type="button" disabled>전체 선수 비교 조회</button><button id="courseTeeCancel" type="button" disabled>조회 취소</button></div><p class="small" id="courseTeeStatus" role="status" aria-live="polite">실제 대표 라운드 연결 후 조회 가능합니다.</p><p class="small">Par 4·5 첫 샷 이동 거리 기준 · 2m 미만 및 미수신 제외 · 기존 12월 대회 샷 조회 불가 홀(7·15H) 제외 · 실제 사용 클럽 및 티 위치 미확인</p><div id="courseTeeRows"></div></section><div class="course-layout"><div class="course-main"><div class="grid" id="courseKpi"></div><p class="small">홀별 평균 오버파. 0(파)을 기준선으로 위는 오버파, 아래(▼)는 언더파이며 주황 막대는 가장 어려운 홀입니다.</p><div class="holebars" id="holebars"></div></div><div class="course-detail"><div class="analysis-filters"><label>홀 정렬 <select id="courseSort"><option value="hole">홀 번호 (1~18)</option><option value="difficulty">난이도 높은 순</option><option value="birdie">버디율 높은 순</option></select></label></div><div class="tablewrap" id="courseTable"></div><p class="small">홀 번호를 누르면 선택 선수의 홀별 타격 상세로 이동합니다. 난이도 순위는 평균 오버파 기준이며 동률은 공동 순위입니다.</p></div></div>
 </section>
 <details class="panel detail-panel" id="scoreDistributionPanel"><summary><span class="detail-title">홀별 스코어 분포</span><span class="detail-hint">이글 이하 · 버디 · 파 · 보기 · 더블+</span></summary><div class="detail-body"><p class="small">참가자별 유효 대표 라운드 1개 기준이며 전체 참가 라운드 누적이 아닙니다. 각 홀의 5개 범주는 중복되지 않습니다. 타수 편차(표본 표준편차)는 참가자 간 변별력을 나타내며 2명 미만이면 미확인입니다.</p><div class="tablewrap" id="scoreDistribution"></div></div></details>
@@ -753,10 +753,10 @@ body:has(#views:not([hidden])) #dataPanel{margin-top:-30px}
 <section class="panel" id="qualityPanel"><h2>데이터 품질 및 산식</h2><p class="small">공식 GIR과 홀별 프록시는 다릅니다. 스코어−퍼트로 추정한 GIR 비율이 공식 집계와 일치(±1%p)할 때에만 스크램블링·버디전환 근사값을 제공합니다. 합계 일치는 홀별 일치를 보장하지 않습니다. 전체 이력은 승인된 JSON이 있는 경우에만 표시합니다. 공개 대회 API의 닉네임과 대표 라운드를 브라우저에서 조회하며, 재가공·공개 권한 확인은 운영자 책임입니다. 원본 사용자 번호는 영구 저장하지 않습니다. 선택한 닉네임과 메뉴는 현재 브라우저 탭의 sessionStorage에만 보존하며 조회된 기록 전체는 저장하지 않습니다. 별도로 기록 추적을 시작한 경우에만 이 브라우저의 localStorage에 표시 닉네임·순위·대표타수·타이틀을 최대 30회 저장합니다. 티·컨시드 등 경기 조건 차이는 이 버전에서 자동 확인할 수 없습니다.</p><div class="doc-links"><a href="SPEC.md">개발 명세 및 계산식</a><a href="sample.json">정규화 JSON 예제</a></div></section>
 </div>
 </div>
-<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.9 · 비공식 분석 · 대회 대표 라운드 기준</footer>
+<footer><svg aria-hidden="true" class="icon"><use href="#i-course"></use></svg>TED Golf Analytics · v1.0.0-rc.10 · 비공식 분석 · 대회 대표 라운드 기준</footer>
 </main>
 <div id="printReport" aria-hidden="true"></div>
-<script src="metrics.js?v=20270101-course-audit-r9"></script><script src="api.js?v=20270101-course-audit-r9"></script><script src="fun.js?v=20270101-course-audit-r9"></script><script src="extras.js?v=20270101-course-audit-r9"></script><script src="extra-ui.js?v=20270101-course-audit-r9"></script><script src="competition.js?v=20270101-course-audit-r9"></script><script src="competition-ui.js?v=20270101-course-audit-r9"></script><script src="dashboard.js?v=20270101-course-audit-r9"></script><script src="app.js?v=20270101-course-audit-r9"></script>
+<script src="metrics.js?v=20270101-course-resolver-r10"></script><script src="api.js?v=20270101-course-resolver-r10"></script><script src="fun.js?v=20270101-course-resolver-r10"></script><script src="extras.js?v=20270101-course-resolver-r10"></script><script src="extra-ui.js?v=20270101-course-resolver-r10"></script><script src="competition.js?v=20270101-course-resolver-r10"></script><script src="competition-ui.js?v=20270101-course-resolver-r10"></script><script src="dashboard.js?v=20270101-course-resolver-r10"></script><script src="app.js?v=20270101-course-resolver-r10"></script>
 </body>
 </html>
 
