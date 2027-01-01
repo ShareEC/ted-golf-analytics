@@ -37,10 +37,16 @@ function insights(p,players){
  return {peerCount:peers.length,comparison,strengths,weaknesses,rows,worst,best,parGroups,puttSave,bigHoles};
 }
 // Counts are exclusive categories within one representative scorecard per player.
+function consistency(p,players){
+ const scores=p.holes.map(h=>h.score),peers=players.filter(x=>x.player!==p.player);
+ const losses=peers.length>=2?p.holes.map((h,i)=>Math.max(0,h.score-mean(peers.map(x=>x.holes[i].score)))):null;
+ const total=losses?.reduce((a,b)=>a+b,0)??null;
+ return {spread:sd(scores),loss:total,top3:total>0?100*losses.slice().sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0)/total:null};
+}
 function scoreDistribution(players){
  if(!Array.isArray(players)||!players.length)return [];
- return Array.from({length:18},(_,i)=>{const scores=players.map(p=>p.holes[i].score),counts=[scores.filter(n=>n<=-2).length,scores.filter(n=>n===-1).length,scores.filter(n=>n===0).length,scores.filter(n=>n===1).length,scores.filter(n=>n>=2).length];return {no:i+1,n:scores.length,counts};});
+ return Array.from({length:18},(_,i)=>{const scores=players.map(p=>p.holes[i].score),counts=[scores.filter(n=>n<=-2).length,scores.filter(n=>n===-1).length,scores.filter(n=>n===0).length,scores.filter(n=>n===1).length,scores.filter(n=>n>=2).length];return {no:i+1,n:scores.length,counts,spread:sd(scores)};});
 }
-root.Golf={scoreDistribution,insights,num,mean,sd,pct,validate,dataset,metric,percentile,axes,latest,course,histories};if(typeof module!=='undefined')module.exports=root.Golf;
+root.Golf={consistency,scoreDistribution,insights,num,mean,sd,pct,validate,dataset,metric,percentile,axes,latest,course,histories};if(typeof module!=='undefined')module.exports=root.Golf;
 })(typeof globalThis==='undefined'?this:globalThis);
 
