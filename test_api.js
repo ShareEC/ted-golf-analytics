@@ -1,9 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),Golf=require('./metrics.js');
 let checks=0;const eq=(a,b)=>{assert.deepEqual(a,b);checks++};
-let variant='normal',shotRequests=0,active=0,peak=0,awardRequests=0;
+let variant='normal',shotRequests=0,active=0,peak=0,awardRequests=0;let calls=[];
 const response=data=>({ok:true,json:async()=>data});
 async function fetchFixture(url,{signal}={}){
+ calls.push(url);
  if(variant==='network')throw Error('private URL should not leak');
  if(variant==='json')return {ok:true,json:async()=>{throw Error('private payload')}};
  if(url.includes('lobby.golfzon.com')){
@@ -11,20 +12,26 @@ async function fetchFixture(url,{signal}={}){
   if(signal?.aborted)throw Error('cancelled');
   return response([{distance:220,ground:'페어웨이',x:1},{distance:100,ground:'그린'},{distance:2,ground:'그린'},{distance:1,ground:'홀인'}]);
  }
- if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123'}],wtmName:'Fixture',joinCount:3,roundCount:6,holeinoneCount:1}});
+ if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123'}],wtmName:'Fixture',joinCount:variant==='janEmpty'?0:3,roundCount:variant==='janEmpty'?0:6,holeinoneCount:1}});
  if(url.includes('/rank/holeinone/'))return response({data:variant==='officialError'?null:[{userNo:1,holeNo:6,courseName:'PINE',holeinoneDate:'2026-12-01T09:00'}]});
  if(url.includes('/rank/multiple-record/')){awardRequests++;return response({data:[{userNo:1,rank:1,recordCount:4}]});}
- if(url.includes('/rank/stroke/')&&new URL(url).searchParams.get('page')!=='1')return response({data:[]});
+ if(url.includes('/rank/stroke/')&&(variant==='janEmpty'||new URL(url).searchParams.get('page')!=='1'))return response({data:[]});
  if(url.includes('/rank/'))return response({data:[1,2,3].map(i=>({userNo:i,pgCode:100+i,rank:variant==='badRank'&&i===2?0:i,score:0,roundCount:variant==='missingCount'&&i===2?null:i,userNickname:variant==='collision'?['A','A','A (#1)'][i-1]:'P'+i}))});
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
 }
-const {loadBest:load,withApiSlot,collectStrokeRanks}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot,collectStrokeRanks}')(Golf,fetchFixture);
+const {loadBest:load,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent}')(Golf,fetchFixture);
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
  eq(r.dataset.rounds.length,3);eq(r.tournamentRecords.holeinone.total,1);eq(r.tournamentRecords.holeinone.complete,true);eq(r.tournamentRecords.holeinone.rows[0].name,'P1');eq(r.tournamentRecords.multiple.length,4);eq(r.tournamentRecords.multiple.every(x=>[1,2].includes(x.type)),true);eq(r.tournamentRecords.multiple[0].rows[0].count,4);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests%4,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
  await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
+ variant='janEmpty';let jan=await load('1355061',()=>{},true);eq(jan.empty,true);eq(jan.ranking.length,0);eq(calls.some(u=>u.endsWith('/info/1355061/summary')),true);
+ variant='normal';jan=await load('1355061',()=>{},true);
+ eq(jan.mediaSource.courseAvailable,false);eq(jan.teeSource.available('P1'),true);
+ const janShots=await jan.teeSource.loadApproach('P1');eq(janShots.expected,18);
+ const dr=normalizeDistanceRank({holeNo:3,courseName:'NEW COURSE',ranks:[{userNo:1,rank:1,distance:220}]},1,[{userNo:1}],['A'],null);eq(dr.overall,null);eq(dr.hole,3);eq(dr.course,'NEW COURSE');
+ eq(resolveTedEvent('1354834'),'1355061');eq(resolveTedEvent('1340303'),'1340303');
  variant='missingCount';r=await load('1340303',()=>{},true);eq(r.participation.complete,false);eq(r.ranking.map(p=>p.roundCount),[null,null,null]);eq(awardRequests%4,0);
  variant='collision';r=await load('1340303',()=>{},true);eq(new Set(r.ranking.map(x=>x.name)).size,3);eq(r.dataset.rounds.length,3);eq(r.snapshotEligible,false);
  variant='badRank';r=await load('1340303',()=>{},true);eq(r.ranking[1].rank,null);eq(r.snapshotEligible,false);
@@ -77,4 +84,5 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  eq(await withApiSlot(()=>42),42);
  console.log(checks+' API regression assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
