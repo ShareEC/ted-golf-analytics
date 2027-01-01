@@ -71,13 +71,12 @@ function bindIndividualLinks(el){el.querySelectorAll('[data-individual-player]')
 function individualLink(name){const i=ms.findIndex(p=>p.player===name);return '<button type="button" class="individual-link" data-individual-player="'+i+'">'+esc(name)+'</button>';}
 function renderIndividualRankings(){
  const r=Extras.individualRankings(ms,awardResults);
- const modes=[['ability','individualRankRows','종합 백분위'],['titles','titleRankRows','1위 / 2위 / 3위'],['challenge','challengeRankRows','달성 / 전체']];
+ const modes=[['titles','titleRankRows','1위 / 2위 / 3위'],['challenge','challengeRankRows','달성 / 전체']];
  for(const [mode,id,label] of modes){
-  const list=r[mode],rows=list.map(p=>'<tr data-individual-rank="'+p.rank+'"><td>'+p.rank+'</td><td>'+individualLink(p.player)+'</td><td>'+(mode==='titles'?p.medals.join(' / '):mode==='challenge'?p.done+' / '+p.eligible:fmt(p.overall,1))+'</td></tr>').join('');
+  const list=r[mode],rows=list.map(p=>'<tr data-individual-rank="'+p.rank+'"><td>'+p.rank+'</td><td>'+individualLink(p.player)+'</td><td>'+(mode==='titles'?p.medals.join(' / '):p.done+' / '+p.eligible)+'</td></tr>').join('');
   $(id).innerHTML='<table><thead><tr><th>분석 순위</th><th>참가자</th><th>'+label+'</th></tr></thead><tbody>'+rows+'</tbody></table>'+(list.length?'':'<p>유효 순위 기록 없음</p>');
   bindIndividualLinks($(id));
  }
- $('individualRankNote').textContent='4개 능력치가 모두 유효한 '+r.ability.length+'/'+ms.length+'명 · 종합 백분위 소수 첫째 자리 기준 공동 순위.';
 }
 function renderHoleRanking(){
  const no=Number($('holeRankSelect').value),list=Extras.holeRanking(ms,no),p=ms[+$('player').value]||ms[0],own=list.find(r=>r.player===p.player);
