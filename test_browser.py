@@ -16,7 +16,7 @@ with sync_playwright() as p:
  for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html,n=re.subn(r'<script src="'+re.escape(name)+r'(?:\?[^" ]*)?"></script>',lambda _: '<script>'+ (base/name).read_text()+'</script>',html)
   assert n==1,name
- page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#competitionPanel').count()==0;assert page.locator('#recommendedRivals button').count()==3
+ page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/?event=1340303');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#competitionPanel').count()==0;assert page.locator('#recommendedRivals button').count()==3
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
  assert page.locator('#courseSort').input_value()=='hole'
@@ -86,6 +86,8 @@ with sync_playwright() as p:
  assert page.locator('#rankSaveValue').inner_text()=='5타 절감'
  assert page.locator('#rankSimulation tbody tr').count()==3
  assert page.locator('#scorecard .scorecell').count()==18
+ assert page.locator('#scoreDistribution tbody tr').count()==18
+ assert page.locator('#eventSelect').input_value()=='1340303'
  assert page.locator('#matchplay .scorecell').count()==18
  assert page.locator('#dream .scorecell').count()==18
  assert page.locator('[data-view=battle], #teamBattle, #partnerPanel, #partnerResults').count()==0
@@ -180,7 +182,7 @@ with sync_playwright() as p:
  tracking.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
  tracking.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
  tracking.route('https://lobby.golfzon.com/**/details/hole-info',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}))
- tracking.route('https://ted-snapshot-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ tracking.route('https://ted-snapshot-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
  revision={'n':0,'partial':False,'participation':0,'missingCount':False}
  def snapshot_response(route):
   url=route.request.url
@@ -203,7 +205,7 @@ with sync_playwright() as p:
    data={'scorecardInfo':{'avgDistance':220,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':i,'basicPar':4,'score':score if i==1 else 0,'puttingCount':2} for i in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
  tracking.route('https://fairway.golfzon.com/**',snapshot_response)
- tracking.goto('https://ted-snapshot-test.invalid/')
+ tracking.goto('https://ted-snapshot-test.invalid/?event=1340303')
  def tracking_ready():
   tracking.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  tracking_ready()
@@ -284,10 +286,10 @@ with sync_playwright() as p:
   if h==2:
    route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':145 if h==6 else 220+h,'ground':'그린' if h==6 else ('페어웨이' if h%2 else '러프'),'x':123,'y':456},{'distance':4 if h==6 else 110,'ground':'그린'},{'distance':2,'ground':'그린'},{'distance':1,'ground':'홀인'}])
- tee.route('https://tee-test.invalid/',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ tee.route('https://tee-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
  tee.route('https://fairway.golfzon.com/**',tee_response)
  tee.route('https://lobby.golfzon.com/**',shot_response)
- tee.goto('https://tee-test.invalid/')
+ tee.goto('https://tee-test.invalid/?event=1340303')
  tee.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  assert len(shot_requests)==0
  tee.locator('[data-view=personal]').click()
@@ -368,7 +370,7 @@ with sync_playwright() as p:
    route.fulfill(status=404,headers={'Access-Control-Allow-Origin':'*'});return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=data)
  media.route('https://lobby.golfzon.com/**',media_response)
- media.goto('https://media-test.invalid/')
+ media.goto('https://media-test.invalid/?event=1340303')
  media.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  assert media.locator('#rankRows .player-avatar img').count()==3
  assert media_requests==[]
@@ -452,7 +454,7 @@ with sync_playwright() as p:
  assert media.locator('#holeNasmoPanel').is_hidden()
  assert media.locator('#holeNasmoVideo').get_attribute('src') is None
  assert media.locator('#schemaPanel').is_hidden()
- media.goto('https://media-test.invalid/?tools=1')
+ media.goto('https://media-test.invalid/?tools=1&event=1340303')
  media.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  media.locator('[data-view=personal]').click()
  media.locator('#schemaPanel > summary').click()
@@ -490,5 +492,37 @@ with sync_playwright() as p:
  assert media.locator('#landingSampleResult').inner_text()==''
  assert not media_errors,media_errors
  media.close()
+ # R7 event switching, query identity and legacy storage isolation.
+ monthly=b.new_page(viewport={'width':1360,'height':1000})
+ event_requests=[]
+ monthly.route('https://ted-monthly-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html))
+ def monthly_response(route):
+  url=route.request.url
+  if '/summary' in url:
+   event_requests.append(url)
+   data={'ccInfo':[{'tsCode':'456' if '/1355061/' in url else '123'}],'wtmName':'1월 TED' if '/1355061/' in url else '12월 TED','joinCount':0,'roundCount':0}
+  elif '/rank/stroke/' in url: data=[]
+  else: data=[]
+  route.fulfill(status=200,json={'data':data},headers={'Access-Control-Allow-Origin':'*'})
+ monthly.route('https://fairway.golfzon.com/**',monthly_response)
+ monthly.goto('https://ted-monthly-test.invalid/')
+ monthly.wait_for_function("document.getElementById('mode').textContent.includes('기록 없음')")
+ assert monthly.locator('#eventSelect').input_value()=='1355061'
+ assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1355061')
+ assert monthly.locator('#views').is_hidden()
+ assert monthly.locator('#analysisCatalog').is_visible()
+ assert monthly.locator('#holeShotSelect option[value="7"]').text_content()=='7H'
+ monthly.evaluate("localStorage.setItem('ted-golf-1340303-snapshots-v1','legacy-test')")
+ monthly.locator('#eventSelect').select_option('1340303')
+ monthly.wait_for_url('**/?event=1340303')
+ monthly.wait_for_function("document.getElementById('mode').textContent.includes('기록 없음')")
+ assert monthly.locator('#eventSelect').input_value()=='1340303'
+ assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1340303')
+ assert monthly.locator('#holeShotSelect option[value="7"]').text_content()=='7H · 카드만'
+ assert monthly.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')")=='legacy-test'
+ assert any('/1355061/summary' in u for u in event_requests)
+ assert any('/1340303/summary' in u for u in event_requests)
+ monthly.close()
  b.close()
+
 
