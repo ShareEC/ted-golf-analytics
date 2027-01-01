@@ -105,7 +105,8 @@ with sync_playwright() as p:
  page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();page.locator('#rival').select_option('1')
  assert page.locator('#mode').inner_text().startswith('DEMO')
  page.locator('[data-view=overview]').click()
- assert page.locator('#individualRankRows tbody tr').count()==8
+ assert page.locator('#individualRankPanel,#individualRankRows').count()==0
+ assert page.locator('#awardsPanel').evaluate('e=>e.getBoundingClientRect().width>=document.getElementById("view-overview").getBoundingClientRect().width-2')
  assert page.locator('#titleRankRows table').count()==1
  assert page.locator('#challengeRankPanel').get_attribute('open') is None
  assert page.locator('#challengeRankRows table').count()==1
@@ -200,6 +201,19 @@ with sync_playwright() as p:
  page.wait_for_function("document.getElementById('seasonPlayerStatus').textContent.includes('2/2')")
  assert '36타' in page.locator('#seasonPlayerRows').inner_text()
  assert '테스트1' in page.locator('#seasonPlayerRows').inner_text()
+ assert page.locator('#seasonTrends .season-trend').count()==4
+ assert page.locator('#seasonTrends .trend-dot').count()==8
+ assert page.locator('#seasonTrends .trend-line').count()==4
+ assert '36' in page.locator('[data-trend=putts] svg').get_attribute('aria-label')
+ page.locator('#seasonPlayer').select_option('')
+ assert page.locator('#seasonTrends').is_hidden()
+ page.locator('#seasonPlayer').select_option('0')
+ page.wait_for_function("document.getElementById('seasonPlayerStatus').textContent.includes('2/2')")
+ for width in [320,768,1360,2560]:
+  page.set_viewport_size({'width':width,'height':844})
+  assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), ('season trend',width)
+ page.set_viewport_size({'width':390,'height':844})
+ 
  page.screenshot(path=str(output/'season-mobile.png'),full_page=True)
  page.locator('[data-view=overview]').click()
  
