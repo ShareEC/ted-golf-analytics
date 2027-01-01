@@ -23,9 +23,9 @@ with sync_playwright() as p:
  assert page.locator('.masthead').bounding_box()['height']<95
  assert page.locator('#overviewKpis').is_visible()
  page.locator('[data-view=personal]').click()
- assert page.locator('#radar svg text').count()==6
+ assert page.locator('#radar .ability-gauge').count()==4
  assert '스크램블링' not in page.locator('#view-personal').inner_text()
- assert '파 이하 비율' in page.locator('#radar').inner_text()
+ assert '스코어 관리' in page.locator('#radar').inner_text()
  page.locator('[data-jump-panel=holeShotPanel]').click()
  assert page.locator('#holeShotPanel').evaluate('e=>e.open')
  page.locator('[data-view=compare]').click()
@@ -42,7 +42,7 @@ with sync_playwright() as p:
  assert page.evaluate("document.documentElement.dataset.theme")=='light'
  page.locator('#themeToggle').click()
  assert page.evaluate("document.documentElement.dataset.theme")=='dark'
- page.screenshot(path=str(output/'monitor-overview.png'),full_page=False)
+ page.locator('#rankMain .panel-expand').click();assert page.locator('#rankMain').evaluate("e=>e.classList.contains('panel-maximized')");page.keyboard.press('Escape');assert not page.locator('#rankMain').evaluate("e=>e.classList.contains('panel-maximized')");page.screenshot(path=str(output/'monitor-overview.png'),full_page=False)
  page.locator('[data-view=personal]').click()
  assert page.locator('#radarPanel').is_visible() and page.locator('#roundMetricPanel').is_visible() and page.locator('#scorecardPanel').is_visible()
  page.screenshot(path=str(output/'monitor-personal.png'),full_page=False)
@@ -88,9 +88,9 @@ with sync_playwright() as p:
  page.locator('[data-view=compare]').click()
  # Award filtering, linked player navigation and personal podium collection.
  page.locator('[data-view=overview]').click()
- assert 0 < page.locator('#awards .podium-card').count() < 16
+ assert page.locator('#awards .podium-card').count()==4
  assert page.locator('#insights').count()==0
- assert page.locator('#awardCount').inner_text()==str(page.locator('#awards .podium-card').count())+'개 시상 부문'
+ assert page.locator('#awardCount').inner_text().endswith('/4 유효')
  assert '철벽 수비' not in page.locator('#awards').inner_text()
  assert '퍼팅 방어왕' not in page.locator('#awards').inner_text()
  page.locator('#awardGroup').select_option('putt')
@@ -124,8 +124,8 @@ with sync_playwright() as p:
  assert page.locator('#matchplay .scorecell').count()==18
  assert page.locator('#dream .scorecell').count()==18
  assert page.locator('[data-view=battle], #teamBattle, #partnerPanel, #partnerResults').count()==0
- assert page.locator('#viewNav [data-view]').count()==4
- assert page.locator('[data-view=info]').count()==0
+ assert page.locator('#viewNav [data-view]').count()==5
+ page.locator('[data-view=info]').click();assert page.locator('#qualityPanel').is_visible();assert page.locator('#analysisCatalog').is_visible();page.locator('[data-view=overview]').click()
  assert page.locator('#qualityPanel').is_hidden()
  page.locator('[data-view=course]').click();assert page.locator('#dreamPanel').is_visible()
  page.locator('[data-view=compare]').click();assert page.locator('#rivalRecommendations').is_visible();assert page.locator('#similarPanel').is_visible()
@@ -134,7 +134,7 @@ with sync_playwright() as p:
  page.locator('#rival').select_option('1')
  assert page.locator('#challengeList .challenge').count()==10
  page.locator('#player').select_option(label='버디');page.locator('[data-view=personal]').click()
- assert page.locator('#playerCard .card-abilities>div').count()==6
+ assert page.locator('#playerCard .card-abilities>div').count()==4
  assert page.locator('#playerCard .card-medals>div').count()==3
  assert page.locator('#personalQuickName').text_content().strip()=='버디'
  assert page.locator('#personalQuick .kpi').count()==4
@@ -146,12 +146,12 @@ with sync_playwright() as p:
  page.locator('#cardTheme').select_option('navy')
  assert '--card-bg:#14233e' in page.locator('#playerCard .collect-card').get_attribute('style')
  # Programmatic tab click avoids Playwright auto-scrolling the clicked element into view first.
- page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
- assert page.evaluate('window.scrollY')>0
+ page.evaluate('document.getElementById("dashboardScroll").scrollTop=100000')
+ assert page.evaluate('document.getElementById("dashboardScroll").scrollTop')>0
  page.locator('[data-view=course]').evaluate('(e)=>e.click()')
- page.wait_for_function('window.scrollY === 0')
+ page.wait_for_function('document.getElementById("dashboardScroll").scrollTop === 0')
  page.locator('[data-view=personal]').evaluate('(e)=>e.click()')
- page.wait_for_function('window.scrollY === 0')
+ page.wait_for_function('document.getElementById("dashboardScroll").scrollTop === 0')
  with page.expect_download() as dl:
   page.locator('#downloadCard').click()
  dl.value.save_as(str(output/'player-card.png'))
@@ -569,7 +569,7 @@ with sync_playwright() as p:
  assert monthly.locator('#eventCourseCandidate').is_hidden()
  assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1354834')
  assert monthly.locator('#views').is_hidden()
- assert monthly.locator('#analysisCatalog').is_visible()
+ monthly.locator('#dataInfoButton').click();assert monthly.locator('#analysisCatalog').is_visible()
  assert monthly.locator('#holeShotSelect option[value="7"]').text_content()=='7H'
  monthly.evaluate("localStorage.setItem('ted-golf-1340303-snapshots-v1','legacy-test')")
  monthly.locator('#eventSelect').select_option('1340303')
