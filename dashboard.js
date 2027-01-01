@@ -597,14 +597,14 @@ function renderCourseLengths(){
  $('courseLengthStatus').textContent=lengthMessage||(!available?'선택 대회 코스 ID 또는 전장 연결 정보 미확인':'코스 분석에서 골프존 코스 정보를 조회합니다.');
  if(!courseLengths){$('courseLengthTotals').innerHTML='';return;}
  const sum=(a,key)=>a.every(h=>Number.isFinite(h[key]))?a.reduce((s,h)=>s+h[key],0):null;
- $('courseLengthTotals').innerHTML='<div class="grid">'+[[(mediaSource?.courseOrder?.[0]||'전반')+' 9홀',courseLengths.slice(0,9)],[(mediaSource?.courseOrder?.[1]||'후반')+' 9홀',courseLengths.slice(9)],['18홀 전체',courseLengths]].map(([label,a])=>{const black=sum(a,'black'),red=sum(a,'red');return kpi(label,Number.isFinite(black)?fmt(black,Number.isInteger(black)?0:1)+'m':'—','블랙 · 레드 '+(Number.isFinite(red)?fmt(red,Number.isInteger(red)?0:1)+'m':'—'));}).join('')+'</div>';
+ $('courseLengthTotals').innerHTML='<div class="grid">'+[[(mediaSource?.courseOrder?.[0]||'전반')+' 9홀',courseLengths.slice(0,9)],[(mediaSource?.courseOrder?.[1]||'후반')+' 9홀',courseLengths.slice(9)],['18홀 전체',courseLengths]].map(([label,a])=>{const otherKey=currentEvent.teeRules?.women==='white'?'white':'red',black=sum(a,'black'),other=sum(a,otherKey);return kpi(label,Number.isFinite(black)?fmt(black,Number.isInteger(black)?0:1)+'m':'—','블랙 · '+(otherKey==='white'?'화이트 ':'레드 ')+(Number.isFinite(other)?fmt(other,Number.isInteger(other)?0:1)+'m':'—'));}).join('')+'</div>';
 }
 async function loadCourseLengths(){
  if(!mediaSource?.courseAvailable||ds?.kind!=='best'||lengthAbort||courseLengths||!ms?.length)return;
  const src=mediaSource,ctrl=new AbortController();lengthAbort=ctrl;lengthMessage='코스 길이 조회 중…';renderCourseLengths();
  try{const pars=ms[0].holes.map(h=>h.par);if(ms.some(p=>p.holes.some((h,i)=>h.par!==pars[i])))throw Error('참가자 코스 Par 배열 불일치');
  const rows=await src.course(pars,ctrl.signal);if(src!==mediaSource||ctrl.signal.aborted)return;courseLengths=rows;
- const n=rows.filter(h=>h.black!==null&&h.red!==null).length;lengthMessage='골프존 코스 제원 · 블랙/레드 모두 확인 '+n+'/18홀 · 실제 사용 티와 다를 수 있음';course();
+ const key=currentEvent.teeRules?.women==='white'?'white':'red',n=rows.filter(h=>h.black!==null&&h[key]!==null).length;lengthMessage='골프존 코스 제원 · 블랙/'+(key==='white'?'화이트':'레드')+' 모두 확인 '+n+'/18홀 · 미수신 전장 미표시';course();
  }catch(e){if(src===mediaSource&&!ctrl.signal.aborted)lengthMessage='코스 길이 조회 실패 · '+e.message;}
  finally{if(src===mediaSource&&!ctrl.signal.aborted){lengthAbort=null;renderCourseLengths();renderHoleMap();refreshAudit();}}
 }
