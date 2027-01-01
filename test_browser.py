@@ -32,6 +32,10 @@ with sync_playwright() as p:
  assert bird==sorted(bird,reverse=True)
  page.locator('#courseSort').select_option('hole')
  assert page.locator('#courseTable tr[data-hole]').evaluate_all('(rows)=>rows.map(r=>r.dataset.hole)')==expected
+ page.locator('#courseTable [data-course-shot="3"]').click()
+ assert page.locator('#view-personal').is_visible()
+ assert page.locator('#holeShotSelect').input_value()=='3'
+ assert page.locator('#holeShotPanel').evaluate('e=>e.open')
  page.locator('[data-view=overview]').click()
  page.locator('#rankSearch').fill('')
  for key,col,reverse in [('avgDistance',4,True),('fir',5,True),('gir',6,True),('putts',7,False)]:
