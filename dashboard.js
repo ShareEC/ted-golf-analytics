@@ -157,14 +157,44 @@ function initSnapshots(){
 
 
 
+function renderUncalibratedShotMap(v,r,root){
+ const raw=Extras.rawShotPoints(r.shots),url=courseLengths?.find(h=>h.no===v.no)?.mapImage;
+ const safe=typeof url==='string'&&/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(url);
+ const status=$('holeMapStatus'),label=p=>p.index?String(p.index):'T';
+ const pointsSvg=pts=>pts.map((p,i)=>{const prev=pts[i-1];return (prev&&prev.index+1===p.index?'<line x1="'+prev.x+'" y1="'+prev.y+'" x2="'+p.x+'" y2="'+p.y+'" class="map-segment"/>':'')+'<g class="map-point"><circle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#176b4a" stroke="white" stroke-width="1.5"/><text x="'+p.x+'" y="'+(p.y+3)+'" text-anchor="middle">'+label(p)+'</text></g>';}).join('');
+ // Independent raw-coordinate chart; neither map orientation nor distance units assumed.
+ let schematic='';
+ if(raw.length){
+  const xs=raw.map(p=>p.position[0]),ys=raw.map(p=>p.position[1]),xmin=Math.min(...xs),ymin=Math.min(...ys),w=Math.max(...xs)-xmin,h=Math.max(...ys)-ymin,scale=Math.min(295/Math.max(w,1),245/Math.max(h,1));
+  const pts=raw.map(p=>({...p,x:175.5+(p.position[0]-xmin-w/2)*scale,y:150+(p.position[1]-ymin-h/2)*scale}));
+  schematic='<details open><summary>원본 X/Y 상대 위치 · 지도 미보정</summary><svg viewBox="0 0 351 300" role="img" aria-label="지도와 무관한 원본 좌표 상대 위치" style="display:block;width:100%;max-width:351px;margin:auto;background:#edf2ec;border-radius:8px">'+pointsSvg(pts)+'</svg><p class="small">T = 원본 티 좌표(있을 때) · 숫자 = API 목록 순서. 축 방향·단위 미확인, 실제 지도 방향 및 샷 궤적 아님.</p></details>';
+ }
+ status.textContent='이 대회는 검증된 홀별 자동 보정값이 없습니다. 원본 좌표 '+raw.length+'개 · '+(safe?'코스 이미지 확인 중':lengthAbort?'코스 이미지 조회 중':'코스 이미지 미확인');
+ if(!safe){root.innerHTML=schematic||'<p class="small">보정에 필요한 원본 X/Y 좌표 및 코스 지도를 확인하지 못했습니다.</p>';return;}
+ // Manual pairs are tied to the exact response instance and map URL only.
+ if(v.manualMap?.result!==r||v.manualMap?.url!==url)v.manualMap={result:r,url,pairs:[]};
+ const state=v.manualMap,fit=Extras.fitShotCalibration(state.pairs);
+ const mapped=fit.ok?raw.map(p=>{const [x,y]=Extras.projectShotCalibration(p.position,fit);return {...p,x,y};}).filter(p=>p.x>=0&&p.x<=351&&p.y>=0&&p.y<=541):[];
+ const choices=raw.filter(p=>!state.pairs.some(k=>k.index===p.index));
+ const markers=state.pairs.map((p,i)=>'<g><circle cx="'+p.map[0]+'" cy="'+p.map[1]+'" r="10" fill="none" stroke="#db7520" stroke-width="2"/><text x="'+p.map[0]+'" y="'+(p.map[1]-12)+'" text-anchor="middle" fill="#7b420d" font-size="11">A'+(i+1)+'</text></g>').join('');
+ const msg={need3:'최소 3개 대응점 필요',degenerate:'점 사이 간격 또는 꺾임 부족',residual:'검증점 오차 12px 초과',ambiguous:'좌표 방향을 유일하게 판별할 수 없음',invalid:'유효하지 않은 좌표'};
+ root.innerHTML='<div class="shot-map-frame" style="aspect-ratio:351/541"><img class="shot-map-background" src="'+esc(url)+'" alt="확인된 홀 코스 지도" referrerpolicy="no-referrer"><svg viewBox="0 0 351 541" style="pointer-events:none;display:none" aria-hidden="true" hidden>'+pointsSvg(mapped)+markers+'</svg></div>'+
+ '<details '+(state.pairs.length?'open':'')+'><summary>수동 좌표 보정 · '+state.pairs.length+'개 대응점</summary><p class="small">실제 위치를 확인한 점만 사용하세요. 첫 두 점으로 변환하고 일직선에 있지 않은 세 번째 점으로 검증합니다. 지도 클릭으로 선택 점의 실제 도달 위치를 지정합니다.</p><label>원본 점 <select id="shotCalPoint" '+(!choices.length?'disabled':'')+'>'+choices.map(p=>'<option value="'+p.index+'">'+label(p)+' · ('+p.position.join(', ')+')</option>').join('')+'</select></label> <button type="button" id="shotCalReset" '+(!state.pairs.length?'disabled':'')+'>대응점 초기화</button><p id="shotCalResult" class="small">'+(fit.ok?'수동 근사 보정 통과 · 검증 오차 '+fit.error.toFixed(1)+'px · 지도 내 '+mapped.length+'/'+raw.length+'점':(msg[fit.reason]||'보정 불가')+(Number.isFinite(fit.error)?' · '+fit.error.toFixed(1)+'px':''))+'</p><p class="small">해당 라운드·홀에만 적용, 자동 저장하지 않음. 실제 위치가 확인되지 않으면 지정하지 마세요.</p></details>'+schematic;
+ const im=root.querySelector('img'),svg=root.querySelector('.shot-map-frame svg'),sel=root.querySelector('#shotCalPoint'),reset=root.querySelector('#shotCalReset');
+ let ready=false;
+ const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;svg.hidden=!ready;svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
+ im.addEventListener('error',check,{once:true});im.addEventListener('load',check,{once:true});if(im.complete)check();
+ else sel.disabled=true;
+ im.addEventListener('click',e=>{if(!ready||sel.disabled||!sel.closest('details').open)return;const p=choices.find(p=>p.index===Number(sel.value));if(!p)return;const b=im.getBoundingClientRect();if(!b.width||!b.height)return;state.pairs.push({index:p.index,raw:p.position,map:[(e.clientX-b.left)/b.width*351,(e.clientY-b.top)/b.height*541]});renderUncalibratedShotMap(v,r,root);});
+ reset.onclick=()=>{state.pairs=[];renderUncalibratedShotMap(v,r,root);};
+}
 function renderHoleMap(){
  const v=holeDetailView,r=v?.result,root=$('holeMapBody'),controls=$('holeMapControls');
  const usable=currentEvent.mapCalibration&&r?.status==='ok'&&r.shots.length>0;
  $('holeMapPanel').hidden=!(r?.status==='ok'&&r.shots.length>0);
- if(!usable){root.innerHTML='';controls.hidden=true;
-  const show=r?.status==='ok'&&!currentEvent.mapCalibration,url=courseLengths?.find(h=>h.no===v?.no)?.mapImage;
-  $('holeMapStatus').textContent=show?'이 대회의 샷 좌표 보정은 아직 확인되지 않았습니다. 위 샷 목록과 거리·지면 기록은 유지합니다.':'';
-  if(show&&typeof url==='string'&&/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(url)){root.innerHTML='<div class="shot-map-frame"><img src="'+esc(url)+'" alt="검증된 홀 코스 지도 · 샷 좌표 미표시" referrerpolicy="no-referrer" style="width:100%;height:auto;display:block"></div><p class="small">코스 지도만 표시 · 실제 샷 좌표는 미보정</p>';root.querySelector('img').addEventListener('error',()=>{root.innerHTML='';$('holeMapStatus').textContent='코스 이미지 수신 실패 · 샷 목록은 유지합니다.';},{once:true});}
+ if(!usable){root.innerHTML='';controls.hidden=true;delete root.dataset.renderKey;
+  if(r?.status==='ok'&&!currentEvent.mapCalibration&&r.shots.length)renderUncalibratedShotMap(v,r,root);
+  else $('holeMapStatus').textContent='';
   return;}
  const ref=v.mapTee||'black',g=Extras.shotMapGeometry(v.no,r.shots,ref);
  controls.hidden=!g||!g.valid;
