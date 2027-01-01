@@ -14,7 +14,6 @@ const awardDefs=[
  ['eagle','🦅','이글 헌터','score','이글 이하 홀 최다','eagles',true,'홀',null,true],
  ['par','🏔️','파 세이브 마스터','score','파 이하 비율 최고','parSave',true,'%'],
  ['puttcount','🏌️','퍼트 절약왕','putt','총 퍼트 수 최저 (그린 도달 조건 미보정)','putts',false,'타'],
- ['scramble','🔧','리커버리 마스터','shot','스크램블링 근사 최고 · 기회 3홀 이상','scramble',true,'%',m=>m.proxy&&m.nonGirN>=3],
  ['back','⚡','후반 스퍼트','streak','후반 개선 타수 최고','backDelta',false,'타',null,true],
  ['parstreak','🔗','파 행진왕','streak','연속 파 이하 최다','parStreak',true,'홀',null,true],
  ['birdstreak','✨','버디 연속왕','streak','연속 버디 이하 최다','birdStreak',true,'홀',null,true],
@@ -26,7 +25,7 @@ const awardDefs=[
 function awards(ms){
  return awardDefs.map(([id,icon,title,group,rule,key,up,unit,eligible,positive,index])=>{
   const raw=m=>index===undefined?m[key]:m[key]?.[index];
-  const pool=ms.filter(m=>Number.isFinite(raw(m))&&(!eligible||eligible(m))).map(m=>({player:m.player,value:raw(m),opportunities:id==='recovery'?m.recoveryN:id==='scramble'?m.nonGirN:null}));
+  const pool=ms.filter(m=>Number.isFinite(raw(m))&&(!eligible||eligible(m))).map(m=>({player:m.player,value:raw(m),opportunities:id==='recovery'?m.recoveryN:null}));
   const sorted=pool.slice().sort((a,b)=>(up?b.value-a.value:a.value-b.value)||a.player.localeCompare(b.player,'ko'));
   const n=sorted.length;
   const rows=n>=3?sorted.map((r,i)=>({...r,rank:1+sorted.filter(x=>up?x.value>r.value:x.value<r.value).length})).filter(r=>!positive||(up?r.value>0:r.value<0)):[];
@@ -40,4 +39,5 @@ function awards(ms){
 function playerAwards(p,awards){return awards.flatMap(a=>a.podium.filter(r=>r.player===p).map(r=>({...r,id:a.id,icon:a.icon,title:a.title,unit:a.unit,n:a.n,rule:a.rule}))).sort((a,b)=>a.rank-b.rank||a.title.localeCompare(b.title,'ko'));}
 root.Fun={extras,match,dream,character,awards,playerAwards};if(typeof module!=='undefined')module.exports=root.Fun;
 })(typeof globalThis==='undefined'?this:globalThis);
+
 
