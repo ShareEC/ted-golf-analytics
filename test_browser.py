@@ -498,6 +498,10 @@ with sync_playwright() as p:
  # R11: synthetic map + three independently identified raw/map pairs.
  media.evaluate("""()=>{
   const r={status:'ok',shots:[{teePosition:[100,100],position:[300,100]},{position:[200,170]}]};
+  courseLengths=[{no:1,mapImage:'https://i.gzcdn.net/images/cc/yardage/test-map.jpg'}];
+  document.getElementById('holeShotPanel').open=true;
+  document.getElementById('holeMapPanel').hidden=false;
+  document.getElementById('holeMapControls').hidden=true;
   renderUncalibratedShotMap({no:1},r,document.getElementById('holeMapBody'));
  }""")
  media.wait_for_function("document.querySelector('#holeMapBody img')?.naturalWidth===351")
@@ -513,6 +517,7 @@ with sync_playwright() as p:
  media.locator('#shotCalReset').click()
  assert '최소 3개' in media.locator('#shotCalResult').text_content()
  assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==0
+ assert not media_errors,media_errors
  media.close()
  # R7 event switching, query identity and legacy storage isolation.
  monthly=b.new_page(viewport={'width':1360,'height':1000})
