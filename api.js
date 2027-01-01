@@ -4,9 +4,9 @@ const Fairway='https://fairway.golfzon.com/v1/tournament/';
 // Only verified course-specific assumptions are registered. January's ID was confirmed by the operator.
 const TED_EVENTS=Object.freeze({
  '1340303':Object.freeze({label:'2026년 12월 TED',courseId:'100000823',courseOrder:Object.freeze(['PINE','LAKE']),excludedHoles:Object.freeze([7,15]),mapCalibration:true}),
- '1355061':Object.freeze({label:'2027년 1월 TED',courseId:null,courseOrder:null,excludedHoles:Object.freeze([]),mapCalibration:false})
+ '1354834':Object.freeze({label:'2027년 1월 TED',courseId:null,courseOrder:null,excludedHoles:Object.freeze([]),mapCalibration:false})
 });
-const DEFAULT_TED_EVENT='1355061';
+const DEFAULT_TED_EVENT='1354834';
 function resolveTedEvent(value){return Object.hasOwn(TED_EVENTS,String(value))?String(value):DEFAULT_TED_EVENT;}
 function eventConfig(id){return TED_EVENTS[String(id)]||null;}
 function eventName(id,summary){return String(summary?.wtmName||eventConfig(id)?.label||'골프존 대회 '+id);}
