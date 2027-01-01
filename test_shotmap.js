@@ -15,3 +15,17 @@ eq(X.shotMapGeometry(7,shots),null);eq(X.shotMapGeometry(15,shots),null);eq(X.sh
 const out=X.shotMapGeometry(1,[{teePosition:[6000,6000],position:[9000,9000]}]);eq(out.valid,0);eq(out.segments.length,0);
 eq(X.shotMapGeometry(1,[{teePosition:[6000,6000],position:[6000,6000]}]).valid,1);
 console.log(n+' shot map assertions passed');
+
+
+const raw=X.rawShotPoints(shots);eq(raw.map(p=>p.index),[0,1,2,4]);
+const make=(raw,map)=>({raw,map});
+const pairs=[make([100,100],[100,400]),make([300,100],[100,200]),make([200,170],[170,300])];
+const fit=X.fitShotCalibration(pairs);ok(fit.ok);ok(fit.error<1e-8);
+const projected=X.projectShotCalibration([250,150],fit);ok(Math.abs(projected[0]-150)<1e-8);ok(Math.abs(projected[1]-250)<1e-8);
+const reflected=[make([0,0],[100,400]),make([200,0],[100,200]),make([100,70],[30,300])];
+ok(X.fitShotCalibration(reflected).ok);eq(X.fitShotCalibration(reflected).flip,-1);
+eq(X.fitShotCalibration(pairs.slice(0,2)).reason,'need3');
+eq(X.fitShotCalibration([...pairs.slice(0,2),make([200,100],[100,300])]).reason,'degenerate');
+eq(X.fitShotCalibration([...pairs.slice(0,2),make([200,170],[200,300])]).reason,'residual');
+eq(X.fitShotCalibration([...pairs.slice(0,2),make([200,170],[500,300])]).reason,'invalid');
+console.log(n+' total assertions with manual calibration passed');
