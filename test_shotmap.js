@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),Golf=require('./metrics.js'),X=require('./extras.js');
 const api=fs.readFileSync(__dirname+'/api.js','utf8');
-const {shotPosition,courseMapUrl}=new Function('Golf',api+';return {shotPosition,courseMapUrl}')(Golf);
+const {shotPosition,courseMapUrl,courseCoordinateCandidates}=new Function('Golf',api+';return {shotPosition,courseMapUrl,courseCoordinateCandidates}')(Golf);
 let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++},ok=x=>{assert.ok(x);n++};
 eq(shotPosition('6000','6001'),[6000,6001]);eq(shotPosition(null,1),null);eq(shotPosition(1,Infinity),null);eq(shotPosition(1e9,0),null);
 eq(courseMapUrl('/yardage/entire/map.jpg'),'https://i.gzcdn.net/images/cc/yardage/entire/map.jpg');
@@ -29,3 +29,10 @@ eq(X.fitShotCalibration([...pairs.slice(0,2),make([200,100],[100,300])]).reason,
 eq(X.fitShotCalibration([...pairs.slice(0,2),make([200,170],[200,300])]).reason,'residual');
 eq(X.fitShotCalibration([...pairs.slice(0,2),make([200,170],[500,300])]).reason,'invalid');
 console.log(n+' total assertions with manual calibration passed');
+
+const candidates=courseCoordinateCandidates({backTeeX:'123',backTeeY:456,green:{x:789,y:123,name:'PRIVATE'},pin:[1,2],userId:12345,private:{x:1},mapX:Infinity});
+eq(candidates,{backTeeX:123,backTeeY:456,'green.x':789,'green.y':123,pin:[1,2]});
+const capture=X.calibrationCapture('1354834',{courseId:'100001081',courseOrder:['전주','익산']},[{no:1,par:4,status:'ok',player:'PRIVATE',shots:[{teePosition:[10,20],position:[30,50],ground:'페어웨이',distance:30,userId:123}]}],[{no:1,mapImage:'https://i.gzcdn.net/images/cc/test.jpg',black:400,white:350,coordinateCandidates:candidates}], 'verified');
+eq(capture.rows.length,18);eq(capture.coverage,{shotHoles:1,mapHoles:1,teeHoles:1});eq(capture.rows[0].shots[0].teePosition,[10,20]);ok(!JSON.stringify(capture).includes('PRIVATE'));ok(!JSON.stringify(capture).includes('userId'));
+eq(capture.rows[1].status,'not-requested');
+console.log(n+' total coordinate capture and calibration assertions passed');
