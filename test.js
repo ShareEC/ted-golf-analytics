@@ -66,3 +66,14 @@ const reportGood=X.personalReport(rpeers[1],rpeers);a.equal(reportGood.rank.curr
 console.log('31 personal report assertions passed');
 
 a.equal(F.awards(awardPlayers).some(x=>['defense','putting'].includes(x.id)),false);a.equal(F.playerAwards('A',F.awards(awardPlayers)).some(x=>['defense','putting'].includes(x.id)),false);
+
+
+const pool10=Array.from({length:10},(_,i)=>({...mp,player:'T'+i,total:i,avgDistance:200+i,birdies:i<4?3:1,eagles:i<9?0:1}));
+const filtered=F.awards(pool10);
+a.equal(filtered.find(x=>x.id==='birdie').reason,'공동 1위 과다');
+a.equal(filtered.find(x=>x.id==='birdie').podium.length,0);
+a.equal(filtered.find(x=>x.id==='eagle').reason,'동일 기록 80% 이상');
+a.equal(filtered.find(x=>x.id==='score').podium.length,3);
+a.equal(F.playerAwards('T0',filtered).some(x=>x.id==='birdie'),false);
+a.equal(F.awards(pool10.map(p=>({...p,total:0}))).find(x=>x.id==='score').reason,'전원 동일 기록');
+console.log('6 R6 award distribution assertions passed');
