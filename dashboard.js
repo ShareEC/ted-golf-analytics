@@ -160,8 +160,12 @@ function initSnapshots(){
 function renderHoleMap(){
  const v=holeDetailView,r=v?.result,root=$('holeMapBody'),controls=$('holeMapControls');
  const usable=currentEvent.mapCalibration&&r?.status==='ok'&&r.shots.length>0;
- $('holeMapPanel').hidden=!usable;
- if(!usable){root.innerHTML='';controls.hidden=true;$('holeMapStatus').textContent='';return;}
+ $('holeMapPanel').hidden=!(r?.status==='ok'&&r.shots.length>0);
+ if(!usable){root.innerHTML='';controls.hidden=true;
+  const show=r?.status==='ok'&&!currentEvent.mapCalibration,url=courseLengths?.find(h=>h.no===v?.no)?.mapImage;
+  $('holeMapStatus').textContent=show?'이 대회의 샷 좌표 보정은 아직 확인되지 않았습니다. 위 샷 목록과 거리·지면 기록은 유지합니다.':'';
+  if(show&&typeof url==='string'&&/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(url)){root.innerHTML='<div class="shot-map-frame"><img src="'+esc(url)+'" alt="검증된 홀 코스 지도 · 샷 좌표 미표시" referrerpolicy="no-referrer" style="width:100%;height:auto;display:block"></div><p class="small">코스 지도만 표시 · 실제 샷 좌표는 미보정</p>';root.querySelector('img').addEventListener('error',()=>{root.innerHTML='';$('holeMapStatus').textContent='코스 이미지 수신 실패 · 샷 목록은 유지합니다.';},{once:true});}
+  return;}
  const ref=v.mapTee||'black',g=Extras.shotMapGeometry(v.no,r.shots,ref);
  controls.hidden=!g||!g.valid;
  if(!g||!g.valid){
@@ -593,7 +597,7 @@ function renderCourseLengths(){
  $('courseLengthStatus').textContent=lengthMessage||(!available?'선택 대회 코스 ID 또는 전장 연결 정보 미확인':'코스 분석에서 골프존 코스 정보를 조회합니다.');
  if(!courseLengths){$('courseLengthTotals').innerHTML='';return;}
  const sum=(a,key)=>a.every(h=>Number.isFinite(h[key]))?a.reduce((s,h)=>s+h[key],0):null;
- $('courseLengthTotals').innerHTML='<div class="grid">'+[[(currentEvent.courseOrder?.[0]||'전반')+' 9홀',courseLengths.slice(0,9)],[(currentEvent.courseOrder?.[1]||'후반')+' 9홀',courseLengths.slice(9)],['18홀 전체',courseLengths]].map(([label,a])=>{const black=sum(a,'black'),red=sum(a,'red');return kpi(label,Number.isFinite(black)?fmt(black,Number.isInteger(black)?0:1)+'m':'—','블랙 · 레드 '+(Number.isFinite(red)?fmt(red,Number.isInteger(red)?0:1)+'m':'—'));}).join('')+'</div>';
+ $('courseLengthTotals').innerHTML='<div class="grid">'+[[(mediaSource?.courseOrder?.[0]||'전반')+' 9홀',courseLengths.slice(0,9)],[(mediaSource?.courseOrder?.[1]||'후반')+' 9홀',courseLengths.slice(9)],['18홀 전체',courseLengths]].map(([label,a])=>{const black=sum(a,'black'),red=sum(a,'red');return kpi(label,Number.isFinite(black)?fmt(black,Number.isInteger(black)?0:1)+'m':'—','블랙 · 레드 '+(Number.isFinite(red)?fmt(red,Number.isInteger(red)?0:1)+'m':'—'));}).join('')+'</div>';
 }
 async function loadCourseLengths(){
  if(!mediaSource?.courseAvailable||ds?.kind!=='best'||lengthAbort||courseLengths||!ms?.length)return;
@@ -602,7 +606,7 @@ async function loadCourseLengths(){
  const rows=await src.course(pars,ctrl.signal);if(src!==mediaSource||ctrl.signal.aborted)return;courseLengths=rows;
  const n=rows.filter(h=>h.black!==null&&h.red!==null).length;lengthMessage='골프존 코스 제원 · 블랙/레드 모두 확인 '+n+'/18홀 · 실제 사용 티와 다를 수 있음';course();
  }catch(e){if(src===mediaSource&&!ctrl.signal.aborted)lengthMessage='코스 길이 조회 실패 · '+e.message;}
- finally{if(src===mediaSource&&!ctrl.signal.aborted){lengthAbort=null;renderCourseLengths();renderHoleMap();}}
+ finally{if(src===mediaSource&&!ctrl.signal.aborted){lengthAbort=null;renderCourseLengths();renderHoleMap();refreshAudit();}}
 }
 
 function updateSelection(){
