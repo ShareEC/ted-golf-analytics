@@ -81,6 +81,7 @@ with sync_playwright() as p:
  assert page.locator('#holeRankRows tbody tr').count()==8
  assert page.locator('#holeRankRows .selected-hole-rank').count()==1
  page.locator('[data-view=personal]').click()
+ page.locator('#rankSimulationPanel > summary').click()
  page.locator('#rankSave').evaluate("e=>{e.value='5';e.dispatchEvent(new Event('input'))}")
  assert page.locator('#rankSaveValue').inner_text()=='5타 절감'
  assert page.locator('#rankSimulation tbody tr').count()==3
