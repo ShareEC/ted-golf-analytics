@@ -77,3 +77,6 @@ a.equal(filtered.find(x=>x.id==='score').podium.length,3);
 a.equal(F.playerAwards('T0',filtered).some(x=>x.id==='birdie'),false);
 a.equal(F.awards(pool10.map(p=>({...p,total:0}))).find(x=>x.id==='score').reason,'전원 동일 기록');
 console.log('6 R6 award distribution assertions passed');
+
+
+const distribution=G.scoreDistribution([mp,op]);a.equal(distribution.length,18);a.equal(distribution[0].counts.reduce((x,y)=>x+y,0),2);a.deepEqual(distribution[0].counts,[0,1,1,0,0]);a.deepEqual(G.scoreDistribution([]),[]);console.log('4 R7 score-distribution assertions passed');
