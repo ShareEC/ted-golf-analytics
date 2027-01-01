@@ -32,6 +32,20 @@ with sync_playwright() as p:
  assert '스크램블링' not in page.locator('#versus').inner_text()
  page.locator('[data-view=overview]').click()
  assert '리커버리 마스터' not in page.locator('#awards').inner_text()
+ # R14: panel grid, independent charts and live theme switch.
+ assert page.evaluate("document.documentElement.dataset.theme")=='dark'
+ assert page.locator('#overviewCharts').is_visible()
+ assert sum(int(x) for x in page.locator('#scoreHistogram .hist-track span').all_text_contents())==8
+ assert page.locator('#distanceLeaders .monitor-bar-row').count()==5
+ assert page.locator('#rankMain').bounding_box()['x'] < page.locator('#overviewCharts').bounding_box()['x']
+ page.locator('#themeToggle').click()
+ assert page.evaluate("document.documentElement.dataset.theme")=='light'
+ page.locator('#themeToggle').click()
+ assert page.evaluate("document.documentElement.dataset.theme")=='dark'
+ page.screenshot(path=str(output/'monitor-overview.png'),full_page=False)
+ page.locator('[data-view=personal]').click()
+ assert page.locator('#radarPanel').is_visible() and page.locator('#roundMetricPanel').is_visible() and page.locator('#scorecardPanel').is_visible()
+ page.screenshot(path=str(output/'monitor-personal.png'),full_page=False)
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
  assert page.locator('#courseSort').input_value()=='hole'
