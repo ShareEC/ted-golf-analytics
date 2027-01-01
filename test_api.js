@@ -20,7 +20,7 @@ async function fetchFixture(url,{signal}={}){
  const i=Number(url.split('/').at(-1));if(variant==='partial'&&i===2)return {ok:false,status:503};
  return response({data:{scorecardInfo:{userId:'test-'+i,avgDistance:220,maxDistance:250,onFairway:60,onGreen:100},scorecardHole:Array.from({length:18},(_,k)=>({holeNo:k+1,basicPar:variant==='mixed'&&i===2&&k===0?3:k===5?3:4,score:variant==='mismatch'&&i===2&&k===0?1:0,puttingCount:2}))}});
 }
-const {loadBest:load,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent,createFieldAudit}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent,createFieldAudit}')(Golf,fetchFixture);
+const {loadBest:load,loadSeasonComparison,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent,createFieldAudit}=new Function('Golf','fetch',fs.readFileSync(__dirname+'/api.js','utf8')+';return {loadBest,loadSeasonComparison,withApiSlot,collectStrokeRanks,normalizeDistanceRank,resolveTedEvent,createFieldAudit}')(Golf,fetchFixture);
 async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},true),expected);checks++;}
 (async()=>{
  let r=await load('1340303',()=>{},true);
@@ -82,6 +82,19 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  release[1]('done');release[2]('done');await Promise.all(a);
  await assert.rejects(()=>withApiSlot(()=>{throw Error('fixture failure')}),/fixture failure/);checks++;
  eq(await withApiSlot(()=>42),42);
+ // Season: rank-only monthly overview, selected cards, no raw IDs, no cross-month fabrication.
+ variant='normal';const before=calls.length;const season=await loadSeasonComparison();
+ eq(season.months.map(m=>m.id),['1340303','1354834']);eq(season.months.map(m=>m.observed),[3,3]);eq(season.options.length,3);eq(season.options[0].count,2);
+ eq(calls.slice(before).filter(u=>u.includes('/scorecard/')).length,0);
+ const person=await season.player(0);eq(person.map(r=>r.status),['card','card']);eq(person.map(r=>r.putts),[36,36]);eq(person.map(r=>r.score),[0,0]);eq(Object.hasOwn(person[0],'key'),false);eq(JSON.stringify(season.options).includes('userNo'),false);
+ variant='collision';const collisions=await loadSeasonComparison();eq(collisions.options.length,3);eq(collisions.options.filter(o=>o.name==='A').length,2);eq(new Set(collisions.options.map(o=>o.label)).size,3);
+ variant='janEmpty';const empties=await loadSeasonComparison();eq(empties.months.every(m=>m.observed===0&&m.average===null),true);eq(empties.options.length,0);
+ variant='network';const errors=await loadSeasonComparison();eq(errors.months.every(m=>m.error),true);
+ variant='normal';const onlyOne=await loadSeasonComparison(async path=>{
+  if(path==='info/1354834/summary')throw Error('blocked');
+  return (await fetchFixture('https://fairway.golfzon.com/v1/tournament/'+path)).json();
+ });eq(onlyOne.months[1].error,true);eq((await onlyOne.player(0)).map(r=>r.status),['card','error']);
+ variant='mismatch';const mismatch=await loadSeasonComparison();eq((await mismatch.player(1)).map(r=>r.status),['rank','rank']);
  console.log(checks+' API regression assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
