@@ -10,7 +10,7 @@ async function fixture(url){
  if(url.endsWith('/nasmo/123'))return fail?{ok:false,status:503}:response({holeNo:1,clubType:'DRIVER',carry:240,ballSpeed:65,videoUrl:'secret-video-value'});
  throw Error('unexpected request');
 }
-const {describeFields,createTeeSource,createMediaSource}=new Function('Golf','fetch',src+';return {describeFields,createTeeSource,createMediaSource}')(Golf,fixture);
+const {describeFields,createFieldAudit,courseCandidate,createTeeSource,createMediaSource}=new Function('Golf','fetch',src+';return {describeFields,createFieldAudit,courseCandidate,createTeeSource,createMediaSource}')(Golf,fixture);
 (async()=>{
  let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++};
  const tee=createTeeSource(new Map([['A',{pg:'101',uid:'private-user',holes:[{no:1}]}]]));
@@ -35,5 +35,8 @@ const {describeFields,createTeeSource,createMediaSource}=new Function('Golf','fe
  eq(describeFields({'12345678':1,'a/b':2}).omitted,2);
  await assert.rejects(()=>tee.inspect('unknown',1),/샷 조회 정보 없음/);n++;
  const ctrl=new AbortController();ctrl.abort();await assert.rejects(()=>tee.inspect('A',1,ctrl.signal),/CANCELLED/);n++;
+ const a=createFieldAudit();a.record('카드',{scorecardInfo:{ccNo:55,userId:'private-test',avgPutting:null},scorecardHole:[{score:1}]});a.record('카드',{scorecardInfo:{ccNo:55,avgPutting:2}});const ar=a.report().groups[0];eq(ar.responses,2);eq(ar.fields.find(f=>f.path==='$.scorecardInfo.avgPutting').nonNull,1);eq(ar.fields.find(f=>f.path==='$.scorecardInfo.avgPutting').count,2);eq(JSON.stringify(ar).includes('private-test'),false);eq(ar.fields.some(f=>f.path==='$.scorecardHole[].score'),true);
+ eq(courseCandidate([{ccNo:55,outCourse:'A',inCourse:'B'},{ccNo:'55',outCourse:'A',inCourse:'B'}]),{courseId:'55',courseOrder:['A','B']});eq(courseCandidate([{ccNo:55,outCourse:'A',inCourse:'B'},{ccNo:56,outCourse:'A',inCourse:'B'}]),null);eq(courseCandidate([{ccNo:55,outCourse:'A',inCourse:'A'}]),null);
  console.log(n+' schema inspection assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
