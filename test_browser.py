@@ -715,6 +715,11 @@ with sync_playwright() as p:
   assert marker.is_visible()
   map_box=capture.locator('#holeMapPanel').bounding_box();rows_box=capture.locator('#holeShotRows').bounding_box()
   assert map_box['x']+map_box['width']<=rows_box['x']+1 and abs(map_box['y']-rows_box['y'])<=2,label
+  summary_box=capture.locator('#holeShotSummary').bounding_box()
+  select_box=capture.locator('#holeShotSelect').bounding_box()
+  assert summary_box['y']>=max(map_box['y']+map_box['height'],rows_box['y']+rows_box['height'])-1,label
+  assert select_box['y']+select_box['height']<=map_box['y']+1,label
+  assert capture.locator('#holeShotPanel > .sectionhead + .hole-shot-layout').count()==1
   assert capture.evaluate('document.documentElement.scrollWidth <= innerWidth'),label
   marker.scroll_into_view_if_needed()
   assert marker.evaluate("e=>{const r=e.getBoundingClientRect();const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.width>0&&r.height>0&&!!t&&t.closest('svg')===e.closest('svg')}"),label
