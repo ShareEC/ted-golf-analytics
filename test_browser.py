@@ -619,7 +619,7 @@ with sync_playwright() as p:
   url=route.request.url
   if '/summary' in url:
    event_requests.append(url)
-   data={'ccInfo':[{'tsCode':'456' if '/1354834/' in url else '123',**({'ccNo':'100001081','ccName':'군산 CC - 전주/익산','outCourse':'전주','inCourse':'익산'} if '/1354834/' in url else {})}],'wtmName':'1월 TED' if '/1354834/' in url else '12월 TED','joinCount':0,'roundCount':0}
+   data={'ccInfo':[{'tsCode':'456' if '/1354834/' in url else '123',**({'ccNo':'100001080','ccName':'군산 CC - 토너먼트','outCourse':'OUT','inCourse':'IN'} if '/1354834/' in url else {})}],'wtmName':'1월 TED' if '/1354834/' in url else '12월 TED','joinCount':0,'roundCount':0}
   elif '/rank/stroke/' in url: data=[]
   else: data=[]
   route.fulfill(status=200,json={'data':data},headers={'Access-Control-Allow-Origin':'*'})
@@ -631,7 +631,7 @@ with sync_playwright() as p:
  assert '수신 확인' in monthly.locator('#connectionRows .connection-stat').first.inner_text()
  assert '빈 응답' in monthly.locator('#connectionRows .connection-stat').nth(1).inner_text()
  assert '미조회' in monthly.locator('#connectionRows .connection-stat').nth(5).inner_text()
- assert '100001081' in monthly.locator('#eventCourseInfo').inner_text()
+ assert '100001080' in monthly.locator('#eventCourseInfo').inner_text()
  assert '남성 블랙티 / 여성 화이트티' in monthly.locator('#eventCourseInfo').inner_text()
  assert monthly.locator('#eventCourseCandidate').is_hidden()
  assert monthly.locator('#officialEventLink').get_attribute('href').endswith('1354834')
@@ -674,6 +674,18 @@ with sync_playwright() as p:
  assert export['rows'][0]['shots'][0]['teePosition']==[6000,6000]
  capture.locator('#player').select_option('2')
  assert capture.locator('#calibrationOutput').input_value()==''
+ # R20: recorded map is automatically rendered in January when exact metadata is present.
+ capture.route('https://i.gzcdn.net/images/cc/fixture/1.jpg',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="498" height="768"><rect width="498" height="768" fill="#7baf78"/></svg>'))
+ capture.evaluate("""()=>{
+  const f={courseId:'100001080',hole:1,width:232,height:357,image:'https://i.gzcdn.net/images/cc/fixture/1.jpg',cup:[6000.5110,6000.5040]};
+  mediaSource={courseId:'100001080'};courseLengths=[{no:1,mapImage:f.image}];
+  holeDetailView={no:1,result:{status:'ok',shots:[{mapFrame:f,teePosition:[6000.5110,6000.5300],position:[6000.5120,6000.5150],distance:200}]}};
+  document.getElementById('holeShotPanel').open=true;
+  renderHoleMap();
+ }""")
+ capture.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('골프존 원본 좌표 적용')")
+ assert capture.locator('#holeMapBody .map-point').count()==2
+ assert capture.locator('#shotCalTee').count()==0
  capture.close()
  b.close()
 

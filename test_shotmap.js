@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),Golf=require('./metrics.js'),X=require('./extras.js');
 const api=fs.readFileSync(__dirname+'/api.js','utf8');
-const {shotPosition,courseMapUrl,courseCoordinateCandidates}=new Function('Golf',api+';return {shotPosition,courseMapUrl,courseCoordinateCandidates}')(Golf);
+const {shotPosition,courseMapUrl,courseCoordinateCandidates,recordedMapFrame}=new Function('Golf',api+';return {shotPosition,courseMapUrl,courseCoordinateCandidates,recordedMapFrame}')(Golf);
 let n=0;const eq=(a,b)=>{assert.deepEqual(a,b);n++},ok=x=>{assert.ok(x);n++};
 eq(shotPosition('6000','6001'),[6000,6001]);eq(shotPosition(null,1),null);eq(shotPosition(1,Infinity),null);eq(shotPosition(1e9,0),null);
 eq(courseMapUrl('/yardage/entire/map.jpg'),'https://i.gzcdn.net/images/cc/yardage/entire/map.jpg');
@@ -51,3 +51,14 @@ ok(k!==X.shotCalibrationKey('100001081',1,'https://i.gzcdn.net/images/cc/test.jp
 eq(X.shotCalibrationKey(null,1,'https://i.gzcdn.net/images/cc/test.jpg','black'),null);
 eq(X.shotCalibrationKey('100001081',1,'https://evil.test/test.jpg','black'),null);
 console.log(n+' total reusable calibration assertions passed');
+
+// R20 synthetic packed map coordinates following the observed 232x357 format.
+const f=recordedMapFrame({ciCode:100001080,holeNo:1,mapLeft:0,mapTop:0,mapRight:232,mapBottom:357,holeX:6000.5110,holeY:6000.5040,yardageImage:'/images/cc/fixture/1.jpg'});
+ok(f);eq(f.courseId,'100001080');
+eq(X.decodeYardagePixel(6000.5110),110);eq(X.decodeYardagePixel(6000.5300),300);eq(X.decodeYardagePixel(4000.1000),100);eq(X.decodeYardagePixel(6000.5610),110);
+const original=[{mapFrame:f,teePosition:[6000.5110,6000.5300],position:[6000.5120,6000.5150],distance:200},{mapFrame:f,teePosition:[6000.5110,6000.5300],position:[6000.5110,6000.5040]}];
+const model=X.recordedShotGeometry(original,'100001080',1,f.image);
+ok(model);eq(model.valid,2);eq(model.segments.length,2);ok(Math.abs(model.points[0].y-300*541/357)<1e-8);ok(Math.abs(model.cup.x-110*351/232)<1e-8);
+eq(X.recordedShotGeometry(original,'100001081',1),null);eq(X.recordedShotGeometry(original,'100001080',2),null);eq(X.recordedShotGeometry(original,'100001080',1,'https://i.gzcdn.net/images/cc/wrong.jpg'),null);eq(X.recordedShotGeometry([original[0],{...original[1],mapFrame:null}],'100001080',1),null);
+eq(recordedMapFrame({ciCode:100001080,holeNo:1,mapLeft:1,mapTop:0,mapRight:232,mapBottom:357,holeX:1,holeY:1,yardageImage:'/images/cc/fixture/1.jpg'}),null);
+console.log(n+' total recorded shot map assertions passed');

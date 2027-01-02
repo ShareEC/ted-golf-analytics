@@ -123,7 +123,7 @@ function courseCandidate(cards){
  const first=normalize(cards[0]);return first&&cards.every(c=>JSON.stringify(normalize(c))===JSON.stringify(first))?first:null;
 }
 // Public course catalog entry is not evidence of the selected tournament course.
-const PUBLIC_COURSES=Object.freeze({'100001081':Object.freeze({name:'군산 CC - 전주/익산',order:Object.freeze(['전주','익산']),url:'https://www.golfzon.com/course/detail/100001081'})});
+const PUBLIC_COURSES=Object.freeze({'100001080':Object.freeze({name:'군산 CC - 토너먼트',order:Object.freeze(['OUT','IN']),url:'https://www.golfzon.com/course/detail/100001080'}),'100001081':Object.freeze({name:'군산 CC - 전주/익산',order:Object.freeze(['전주','익산']),url:'https://www.golfzon.com/course/detail/100001081'})});
 const courseText=x=>typeof x==='string'&&x.trim()&&x.trim().length<=80?x.trim():null;
 const courseKey=x=>{const k=courseText(x)?.replace(/\s+/g,'').toLowerCase()??null;return k==='jeonju'?'전주':k==='iksan'?'익산':k;};
 function discoverTournamentCourse(summary,cards=[]){
@@ -149,10 +149,19 @@ function discoverTournamentCourse(summary,cards=[]){
  const id=[...ids][0]??namedCatalog?.[0]??null;
  if(namedCatalog&&id!==namedCatalog[0])return {...base,status:'conflict'};
  const catalog=PUBLIC_COURSES[id];
+ if(catalog&&name&&courseKey(name)!=='군산cc'&&courseKey(name)!==courseKey(catalog.name))return {...base,status:'conflict'};
  if(catalog&&order&&order.some(n=>!catalog.order.some(c=>courseKey(n)===courseKey(c))))return {...base,status:'conflict'};
  return {status:id?'identified':'unconfirmed',courseId:id,courseName:name??catalog?.name??null,courseNameSource:name?'API':catalog?'공개 코스 정보':null,courseOrder:order,source:[...evidence].join(' + ')||null};
 }
-function validateCourseGroups(groups,pars,order){
+function validateCourseGroups(groups,pars,order,courseId=null){
+ const all=groups.flat(),hasMeta=all.some(h=>h?.holeNo!=null||h?.courseTypeOrder!=null||h?.ciCode!=null);
+ if(hasMeta&&all.every(h=>h?.holeNo!=null&&h?.courseTypeOrder!=null&&h?.ciCode!=null)){
+  if(courseId&&all.some(h=>decimalId(h.ciCode)!==String(courseId)))throw Error('코스 ID 불일치');
+  const ids=groups.map(g=>new Set(g.map(h=>Golf.num(h.courseTypeOrder))));
+  if(ids.some(x=>x.size!==1)||new Set(ids.map(x=>[...x][0])).size!==2)throw Error('코스 그룹 번호 불일치');
+  groups=groups.map(g=>g.slice().sort((a,b)=>Golf.num(a.holeNo)-Golf.num(b.holeNo)));
+  if(groups.some(g=>g.some((h,i)=>Golf.num(h.holeNo)!==i+1)))throw Error('홀 번호 불일치');
+ }
  const matches=g=>g.flat().every((h,i)=>Golf.num(h?.basicPar)===pars[i]);
  const labels=groups.map(g=>{const names=new Set(g.map(h=>courseKey(h?.courseName)));return names.size===1?[...names][0]:null;});
  if(labels.every(Boolean)&&new Set(labels).size===2&&order){
@@ -193,6 +202,15 @@ function courseMapUrl(path){
  if(typeof path!=='string'||!/^\/[A-Za-z0-9_/-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)||path.length>400||path.includes('//'))return null;
  return 'https://i.gzcdn.net/images/cc'+path;
 }
+// Recorded shot map metadata: use the exact image returned with the round, not a guessed course map.
+function recordedMapFrame(x){
+ const path=x?.yardageImage,code=decimalId(x?.ciCode),hole=Golf.num(x?.holeNo),right=Golf.num(x?.mapRight),bottom=Golf.num(x?.mapBottom);
+ const cup=shotPosition(x?.holeX,x?.holeY);
+ if(!code||!Number.isInteger(hole)||hole<1||hole>18||!cup||typeof path!=='string'||!/^\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(path)||path.includes('//')||path.length>400)return null;
+ // The observed R yardage format encodes pixels; other software/coordinate formats are not inferred.
+ if(Golf.num(x.mapLeft)!==0||Golf.num(x.mapTop)!==0||right!==232||bottom!==357)return null;
+ return {courseId:code,hole,width:right,height:bottom,image:'https://i.gzcdn.net'+path,cup};
+}
 function requestShot(ref,no,signal,inspect=false,audit=null){
  const task=()=>withApiSlot(()=>requestShotCore(ref,no,signal,inspect,audit),signal);
  return inspect?task():observeConnection('shot',task,rows=>{const n=rows.filter(x=>x.position).length,tee=rows.some(x=>x.teePosition);return {state:!rows.length?'empty':n?'ok':'error',detail:'도달 X/Y '+n+'/'+rows.length+'개 · 티 '+(tee?'있음':'없음')};});
@@ -208,7 +226,7 @@ async function requestShotCore(ref,no,signal,inspect=false,audit=null){
   let data;try{data=await response.json()}catch(e){throw Error('JSON 오류')}
   if(!Array.isArray(data)||data.length>64||data.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('샷 응답 형식 미확인');
   if(audit)audit.record('홀별 샷 목록',data);if(inspect)return describeFields(data);
-  return data.map(x=>{const d=Golf.num(x.distance);const pos=shotPosition(x.x,x.y),tee=shotPosition(x.teeX,x.teeY);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):'',...(pos?{position:pos}:{}),...(tee?{teePosition:tee}:{})};});
+  return data.map(x=>{const d=Golf.num(x.distance);const pos=shotPosition(x.x,x.y),tee=shotPosition(x.teeX,x.teeY),frame=recordedMapFrame(x);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):'',...(pos?{position:pos}:{}),...(tee?{teePosition:tee}:{}),...(frame?{mapFrame:frame}:{})};});
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 function createTeeSource(refs,excludedHoles=[7,15],audit=null){
@@ -349,7 +367,7 @@ function createMediaSource(refs,wtm,candidate=null,audit=null){
    const data=await observeConnection('course',()=>publicJson(CourseEndpoint+encodeURIComponent(courseId)+'/details/hole-info',signal),d=>({state:Array.isArray(d?.holeInfoList)&&d.holeInfoList.length===2?'ok':'error',detail:Array.isArray(d?.holeInfoList)?'코스 그룹 '+d.holeInfoList.length+'개':'코스 구조 불일치'}));if(audit)audit.record('코스 제원',data);let groups=data?.holeInfoList;
    if(!Array.isArray(groups)||groups.length!==2||groups.some(g=>!Array.isArray(g)||g.length!==9)||pars.length!==18)throw Error('코스 구조 미확인');
    // Use explicit group labels when available, otherwise require unique matching 18-hole Par order.
-   if(!known)groups=validateCourseGroups(groups,pars,courseOrder);
+   if(!known)groups=validateCourseGroups(groups,pars,courseOrder,courseId);
    const length=x=>{const n=Golf.num(x);return n!==null&&n>0&&n<=1000?n:null;};
    const rows=groups.flat().map((h,i)=>({no:i+1,par:Golf.num(h?.basicPar),black:length(h?.backTee),white:length(h?.whiteTee),red:length(h?.ladyTee),mapImage:courseMapUrl(h?.mapUrl),...(includeCoords?{coordinateCandidates:courseCoordinateCandidates(h)}:{})}));
    if(rows.some((h,i)=>h.par!==pars[i]))throw Error('코스 Par 배열 불일치');

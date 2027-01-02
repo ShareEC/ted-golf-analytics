@@ -45,6 +45,11 @@ const {describeFields,createFieldAudit,courseCandidate,discoverTournamentCourse,
  eq(discoverTournamentCourse({ccInfo:[{ccNo:'55',outCourse:'A'}]},[{ccNo:'55',outCourse:'B',inCourse:'C'}]).status,'conflict');
  eq(discoverTournamentCourse({ccInfo:[{ccNo:'55'},{ccNo:'56'}]}).status,'multiple-or-missing');
  const g=[Array.from({length:9},()=>({basicPar:4})),Array.from({length:9},(_,i)=>({basicPar:i===0?3:4}))];eq(validateCourseGroups(g,[...g[1],...g[0]].map(x=>x.basicPar),null),[g[1],g[0]]);assert.throws(()=>validateCourseGroups([g[0],g[0]],Array(18).fill(4),null),/코스명\/순서 검증 불가/);n++;
+ const correct=discoverTournamentCourse({ccInfo:[{tsCode:'123'}]},[{ccNo:100001080,ccName:'군산 CC - 토너먼트',outCourse:'OUT',inCourse:'IN'}]);eq(correct.courseId,'100001080');eq(discoverTournamentCourse({ccInfo:[{ccNo:'100001081',ccName:'군산 CC - 토너먼트'}]}).status,'conflict');
+ const numbered=g.map((group,i)=>group.map((h,j)=>({...h,ciCode:100001080,courseTypeOrder:i+1,holeNo:j+1})));
+ const reversed=[numbered[0].slice().reverse(),numbered[1].slice().reverse()];
+ eq(validateCourseGroups(reversed,[...g[0],...g[1]].map(h=>h.basicPar),['OUT','IN'],'100001080'),numbered);
+ assert.throws(()=>validateCourseGroups([numbered[0],numbered[1].map(h=>({...h,ciCode:100001081}))],[...g[0],...g[1]].map(h=>h.basicPar),['OUT','IN'],'100001080'),/코스 ID 불일치/);n++;
  console.log(n+' schema inspection assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
 

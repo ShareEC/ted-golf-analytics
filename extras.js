@@ -261,6 +261,27 @@ function rawShotPoints(shots){
 }
 // Two independent points determine a similarity transform; a third non-collinear
 // point checks rotation/reflection. No fit is accepted based on two points alone.
+// Observed R-format map pixels are encoded in the fractional part of each numeric coordinate.
+function decodeYardagePixel(value){
+ if(!Number.isFinite(value)||value<0||value>1e7)return null;
+ const digits=value.toFixed(4).split('.')[1];
+ const pixel=Number(value>5000?digits.slice(1):digits.slice(0,3));
+ return pixel>500?pixel-500:pixel;
+}
+function recordedShotGeometry(shots,courseId,no,expectedImage=null){
+ if(!Array.isArray(shots)||!shots.length||!courseId)return null;
+ const f=shots[0]?.mapFrame,tee=shots[0]?.teePosition;
+ if(!f||f.courseId!==String(courseId)||f.hole!==no||f.width!==232||f.height!==357||!tee||
+  typeof f.image!=='string'||!/^https:\/\/i\.gzcdn\.net\/images\/cc\/[A-Za-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(f.image))return null;
+ if(expectedImage&&expectedImage!==f.image)return null;
+ const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===2&&b.length===2&&a.every((x,i)=>x===b[i]);
+ if(shots.some(s=>{const m=s.mapFrame;return !m||m.courseId!==f.courseId||m.hole!==f.hole||m.image!==f.image||m.width!==f.width||m.height!==f.height||!same(m.cup,f.cup)||!same(s.teePosition,tee);}))return null;
+ const project=p=>{if(!Array.isArray(p)||p.length!==2)return null;const [x,y]=p.map(decodeYardagePixel);return x!==null&&y!==null&&x>=0&&x<=f.width&&y>=0&&y<=f.height?{x:x/f.width*351,y:y/f.height*541}:null;};
+ const start=project(tee),cup=project(f.cup);if(!start||!cup)return null;
+ const pts=[{index:0,...start},...shots.map((s,i)=>{const p=project(s.position);return p?{index:i+1,...p,ground:s.ground,distance:s.distance}:null;})];
+ const segments=[];for(let i=1;i<pts.length;i++)if(pts[i]&&pts[i-1])segments.push({from:pts[i-1],to:pts[i]});
+ return {image:f.image,cup,points:pts.filter(Boolean),segments,expected:shots.length,valid:pts.filter(Boolean).length-1};
+}
 function calibrationCapture(eventId,course,shotRows,courseRows,courseStatus){
  const map=new Map((courseRows||[]).map(h=>[h.no,h]));
  const rows=Array.from({length:18},(_,i)=>{
@@ -362,6 +383,6 @@ function holeVideoCandidates(shots,clips){
  const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
  return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
 }
-root.Extras={shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 

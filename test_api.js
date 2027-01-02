@@ -12,7 +12,7 @@ async function fetchFixture(url,{signal}={}){
   if(signal?.aborted)throw Error('cancelled');
   return response([{distance:220,ground:'페어웨이',x:1},{distance:100,ground:'그린'},{distance:2,ground:'그린'},{distance:1,ground:'홀인'}]);
  }
- if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123',...(variant==='janEmpty'?{ccNo:'100001081',ccName:'군산 CC - 전주/익산',outCourse:'전주',inCourse:'익산'}:{})}],wtmName:'Fixture',joinCount:variant==='janEmpty'?0:3,roundCount:variant==='janEmpty'?0:6,holeinoneCount:1}});
+ if(url.endsWith('/summary'))return response({data:{ccInfo:variant==='emptyCourse'?[]:[{tsCode:'123',...(variant==='janEmpty'?{ccNo:'100001080',ccName:'군산 CC - 토너먼트',outCourse:'OUT',inCourse:'IN'}:{})}],wtmName:'Fixture',joinCount:variant==='janEmpty'?0:3,roundCount:variant==='janEmpty'?0:6,holeinoneCount:1}});
  if(url.includes('/rank/holeinone/'))return response({data:variant==='officialError'?null:[{userNo:1,holeNo:6,courseName:'PINE',holeinoneDate:'2026-12-01T09:00'}]});
  if(url.includes('/rank/multiple-record/')){awardRequests++;return response({data:[{userNo:1,rank:1,recordCount:4}]});}
  if(url.includes('/rank/stroke/')&&(variant==='janEmpty'||new URL(url).searchParams.get('page')!=='1'))return response({data:[]});
@@ -26,7 +26,7 @@ async function reject(expected){await assert.rejects(()=>load('1340303',()=>{},t
  let r=await load('1340303',()=>{},true);
  eq(r.dataset.rounds.length,3);eq(r.tournamentRecords.holeinone.total,1);eq(r.tournamentRecords.holeinone.complete,true);eq(r.tournamentRecords.holeinone.rows[0].name,'P1');eq(r.tournamentRecords.multiple.length,4);eq(r.tournamentRecords.multiple.every(x=>[1,2].includes(x.type)),true);eq(r.tournamentRecords.multiple[0].rows[0].count,4);eq(r.snapshotEligible,true);eq(r.ranking.map(p=>p.roundCount),[1,2,3]);eq(r.participation.complete,true);eq(awardRequests%4,0);eq(shotRequests,0);eq(r.teeSource.available('P1'),true);eq(JSON.stringify(r.dataset).includes('test-1'),false);
  await r.teeSource.load('P1');eq(shotRequests,15);await r.teeSource.loadApproach('P1');eq(shotRequests,16);await r.teeSource.loadPutting('P1');eq(shotRequests,16);eq(peak<=3,true);
- variant='janEmpty';let jan=await load('1354834',()=>{},true);eq(jan.empty,true);eq(jan.courseInfo.courseId,'100001081');eq(jan.courseInfo.courseOrder,['전주','익산']);eq(jan.ranking.length,0);eq(calls.some(u=>u.endsWith('/info/1354834/summary')),true);
+ variant='janEmpty';let jan=await load('1354834',()=>{},true);eq(jan.empty,true);eq(jan.courseInfo.courseId,'100001080');eq(jan.courseInfo.courseOrder,['OUT','IN']);eq(jan.ranking.length,0);eq(calls.some(u=>u.endsWith('/info/1354834/summary')),true);
  variant='normal';const audit=createFieldAudit();jan=await load('1354834',()=>{},true,()=>{},audit);eq(audit.report().groups.length,10);eq(audit.report().groups.some(g=>g.label==='스코어카드'&&g.fields.some(f=>f.path==='$.scorecardHole[].basicPar')),true);eq(JSON.stringify(audit.report()).includes('test-1'),false);
  eq(jan.mediaSource.courseAvailable,false);eq(jan.teeSource.available('P1'),true);
  const janShots=await jan.teeSource.loadApproach('P1');eq(janShots.expected,18);

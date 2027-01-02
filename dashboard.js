@@ -232,10 +232,29 @@ function renderUncalibratedShotMap(v,r,root){
  save.onclick=()=>{if(!ready||!canSave)return;if(saveMapCalibration(key,verified)){calibrationDrafts.delete(key);state.pairs=[];state.note='두 표본 검증 후 저장 완료';}else state.note='브라우저 저장 실패';renderUncalibratedShotMap(v,r,root);};
  forget.onclick=()=>{if(!key||!confirm('이 코스·홀·티의 보정값과 첫 표본을 삭제할까요?'))return;try{localStorage.removeItem(calibrationPrefix+key);calibrationDrafts.delete(key);state.pairs=[];state.note='삭제 완료';}catch(e){state.note='브라우저 저장소 삭제 실패';}renderUncalibratedShotMap(v,r,root);};
 }
+// Map coordinates obtained directly from the same shot response. Distinct from manual estimates.
+function renderRecordedShotMap(root,g){
+ const status=$('holeMapStatus'),point=p=>'<g class="map-point"><circle cx="'+p.x.toFixed(2)+'" cy="'+p.y.toFixed(2)+'" r="7" fill="'+(p.index?'#176b4a':'#314a3b')+'" stroke="white" stroke-width="1.5"/><text x="'+p.x.toFixed(2)+'" y="'+(p.y+3).toFixed(2)+'" text-anchor="middle">'+(p.index||'T')+'</text><title>'+esc(p.index?'샷 '+p.index+' · '+(p.distance??'—')+'m':'실제 티 좌표')+'</title></g>';
+ const lines=g.segments.map(({from,to})=>'<line x1="'+from.x+'" y1="'+from.y+'" x2="'+to.x+'" y2="'+to.y+'" class="map-segment"/>').join('');
+ const cup='<g><circle cx="'+g.cup.x+'" cy="'+g.cup.y+'" r="10" fill="none" stroke="#e5a32b" stroke-width="2.5"/><title>홀컵</title></g>';
+ root.innerHTML='<div class="shot-map-frame"><img class="shot-map-background" src="'+esc(g.image)+'" alt="선택 라운드 원본 홀 지도" referrerpolicy="no-referrer"><svg viewBox="0 0 351 541" role="img" aria-label="원본 지도 좌표 기반 샷 경로" hidden style="display:none">'+lines+cup+g.points.map(point).join('')+'</svg></div><p class="small">T = 실제 티 좌표 · 노란 원 = 홀컵 · 숫자 = 기록 목록 순서</p>';
+ const im=root.querySelector('img'),svg=root.querySelector('svg');status.textContent='원본 지도 좌표 · 이미지 확인 중';
+ const check=()=>{if(!im.isConnected)return;const ok=im.naturalWidth>0&&Math.abs(im.naturalWidth/im.naturalHeight-232/357)<=.035;
+  svg.hidden=!ok;svg.style.display=ok?'block':'none';recordConnection('image',ok?'ok':'error',im.naturalWidth?im.naturalWidth+'×'+im.naturalHeight:'이미지 로드 실패');
+  status.textContent=ok?'골프존 원본 좌표 적용 · '+g.valid+'/'+g.expected+'개 타격 위치 · 실제 티 및 홀컵':'원본 지도 로드/비율 확인 실패 · 좌표 표시 보류';
+ };
+ im.addEventListener('load',check,{once:true});im.addEventListener('error',check,{once:true});if(im.complete)check();
+}
 function renderHoleMap(){
  const v=holeDetailView,r=v?.result,root=$('holeMapBody'),controls=$('holeMapControls');
  const usable=currentEvent.mapCalibration&&r?.status==='ok'&&r.shots.length>0;
  $('holeMapPanel').hidden=!(r?.status==='ok'&&r.shots.length>0);
+ if(!currentEvent.mapCalibration&&r?.status==='ok'&&r.shots.length&&mediaSource?.courseId){
+  const expected=courseLengths?.find(h=>h.no===v.no)?.mapImage;
+  const exact=Extras.recordedShotGeometry(r.shots,mediaSource.courseId,v.no,expected);
+  if(exact&&exact.valid){controls.hidden=true;delete root.dataset.renderKey;renderRecordedShotMap(root,exact);return;}
+ }
+
  if(!usable){root.innerHTML='';controls.hidden=true;delete root.dataset.renderKey;
   if(r?.status==='ok'&&!currentEvent.mapCalibration&&r.shots.length)renderUncalibratedShotMap(v,r,root);
   else $('holeMapStatus').textContent='';
