@@ -48,6 +48,8 @@ with sync_playwright() as p:
  page.screenshot(path=str(output/'monitor-personal.png'),full_page=False)
  # Course table defaults to 1–18, alternative sorting does not reorder the plot or heatmap.
  page.locator('[data-view=course]').click()
+ assert page.locator('#courseStrategy').is_visible()
+ page.locator('#courseReference > summary').click()
  assert page.locator('#courseSort').input_value()=='hole'
  expected=[str(i) for i in range(1,19)]
  assert page.locator('#courseTable tr[data-hole]').evaluate_all('(rows)=>rows.map(r=>r.dataset.hole)')==expected
@@ -111,6 +113,7 @@ with sync_playwright() as p:
  assert page.locator('#challengeRankPanel').get_attribute('open') is None
  assert page.locator('#challengeRankRows table').count()==1
  page.locator('[data-view=course]').click()
+ page.locator('#holeRankPanel > summary').click()
  page.locator('#holeRankSelect').select_option('18')
  assert page.locator('#holeRankRows tbody tr').count()==8
  assert page.locator('#holeRankRows .selected-hole-rank').count()==1
@@ -304,6 +307,7 @@ with sync_playwright() as p:
  assert '0.93m' in tracking.locator('#personalDistanceRows').inner_text()
  assert '공식 순위권 외' in tracking.locator('#personalDistanceRows').inner_text()
  tracking.locator('[data-view=course]').click()
+ tracking.locator('#courseReference > summary').click()
  assert '롱기스트' in tracking.locator('#courseTable tr[data-hole="15"]').inner_text()
  assert '니어리스트' in tracking.locator('#courseTable tr[data-hole="7"]').inner_text()
  tracking.locator('[data-view=personal]').click()
@@ -488,6 +492,7 @@ with sync_playwright() as p:
  media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  assert media.locator('#holeShotSelect').input_value()=='1'
  media.locator('[data-view=course]').click()
+ media.locator('#courseReference > summary').click()
  media.wait_for_function("document.getElementById('courseLengthStatus').textContent.includes('18/18홀')")
  assert '3636m' in media.locator('#courseLengthTotals').inner_text()
  assert '3726m' in media.locator('#courseLengthTotals').inner_text()
@@ -673,7 +678,10 @@ with sync_playwright() as p:
    route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
   capture_requests.append(url)
   if '/test-uid-3/' in url:
-   h=int(url.split('/')[-2]);route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'ciCode':100001080,'holeNo':h,'mapLeft':0,'mapTop':0,'mapRight':232,'mapBottom':357,'holeX':6000.5110,'holeY':6000.5040,'teeX':6000.5110,'teeY':6000.5300,'x':6000.5120,'y':6000.5150,'distance':200+h,'ground':'페어웨이','yardageImage':f'/images/cc/fixture/{h}.jpg'}]);return
+   h=int(url.split('/')[-2]);shot={'ciCode':100001080,'holeNo':h,'mapLeft':0,'mapTop':0,'mapRight':232,'mapBottom':357,'holeX':6400+h+.5110,'holeY':6000.5040,'teeX':6000.5110,'teeY':6000.5300,'x':6200+h+.5120,'y':6000.5150,'distance':200+h,'remain':200,'shot':'1st','ground':'페어웨이','yardageImage':f'/images/cc/fixture/{h}.jpg'}
+   records=[shot]
+   if h==3:records.append({**shot,'shot':'2nd','x':6393.5110,'y':6000.5050,'distance':190,'remain':10,'ground':'그린'})
+   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=records);return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'userId':'PRIVATE_TEST'}])
  capture.route('https://lobby.golfzon.com/**',capture_response)
  capture.goto('https://capture-test.invalid/?event=1354834&tools=1')
@@ -724,6 +732,33 @@ with sync_playwright() as p:
   marker.scroll_into_view_if_needed()
   assert marker.evaluate("e=>{const r=e.getBoundingClientRect();const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.width>0&&r.height>0&&!!t&&t.closest('svg')===e.closest('svg')}"),label
   capture.locator('#holeMapBody .shot-map-frame').screenshot(path=str(output/('recorded-map-'+label+'.png')))
+ # R24: course-first strategy, actual adapter fields, driver carry and selected-hole targets.
+ capture.route('https://lobby.golfzon.com/v1/dotcom/nasmo/tournament/103/3',lambda r:r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'holeNo':1,'nasmoSeq':9000+i} for i in range(6)]))
+ def strategy_nasmo(r):
+  i=int(r.request.url.split('/')[-1])-9000
+  r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'holeNo':1,'clubType':'DRIVER' if i<3 else 'WOOD','carry':[175,180,185,205,213,220][i],'moviePath':'mock/a.mp4'})
+ capture.route('https://lobby.golfzon.com/v1/dotcom/nasmo/900*',strategy_nasmo)
+ capture.locator('[data-view=course]').click()
+ assert capture.locator('#courseStrategy').is_visible()
+ assert capture.locator('#courseReference').get_attribute('open') is None
+ capture.locator('#strategyHole').select_option('3')
+ capture.wait_for_function("document.getElementById('strategyLanding').textContent.includes('이전 그린 도달 지점')")
+ assert '클럽 미확인' in capture.locator('#strategyKpis').inner_text()
+ capture.locator('#strategyClubLoad').click()
+ capture.wait_for_function("document.getElementById('strategyKpis').textContent.includes('180.0m')")
+ assert '드라이버 캐리' in capture.locator('#strategyKpis').inner_text()
+ assert '213.0' in capture.locator('#strategyCarry').input_value() or float(capture.locator('#strategyCarry').input_value())==213
+ assert '우드' in capture.locator('#strategyClubCandidates').inner_text()
+ assert '18/18홀 동일' in capture.locator('#strategyGreen').inner_text()
+ assert '경사' in capture.locator('#strategySlope').inner_text()
+ capture.locator('#strategyWind').select_option('head')
+ assert '맞바람' in capture.locator('#strategyWindNote').inner_text()
+ assert '거리 수치 보정 없음' in capture.locator('#strategyWindNote').inner_text()
+ assert capture.locator('#strategyMap svg').is_visible()
+ for width in [390,1360]:
+  capture.set_viewport_size({'width':width,'height':844})
+  assert capture.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  capture.locator('#courseStrategy').screenshot(path=str(output/f'course-strategy-{width}.png'))
  capture.close()
  b.close()
 

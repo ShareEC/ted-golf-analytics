@@ -226,7 +226,7 @@ async function requestShotCore(ref,no,signal,inspect=false,audit=null){
   let data;try{data=await response.json()}catch(e){throw Error('JSON 오류')}
   if(!Array.isArray(data)||data.length>64||data.some(x=>!x||typeof x!=='object'||Array.isArray(x)))throw Error('샷 응답 형식 미확인');
   if(audit)audit.record('홀별 샷 목록',data);if(inspect)return describeFields(data);
-  return data.map(x=>{const d=Golf.num(x.distance);const pos=shotPosition(x.x,x.y),tee=shotPosition(x.teeX,x.teeY),frame=recordedMapFrame(x);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):'',...(pos?{position:pos}:{}),...(tee?{teePosition:tee}:{}),...(frame?{mapFrame:frame}:{})};});
+  return data.map(x=>{const d=Golf.num(x.distance),remain=Golf.num(x.remain),ord=typeof x.shot==='string'&&/^[1-9]\d?(?:st|nd|rd|th)$/.test(x.shot)?Number.parseInt(x.shot,10):null;const pos=shotPosition(x.x,x.y),tee=shotPosition(x.teeX,x.teeY),frame=recordedMapFrame(x);return {distance:d!==null&&d>=0?d:null,ground:typeof x.ground==='string'?x.ground.slice(0,100):'',...(remain!==null&&remain>=0&&remain<=1000?{remain}:{}),...(ord!==null&&ord<=64?{ordinal:ord}:{}),...(pos?{position:pos}:{}),...(tee?{teePosition:tee}:{}),...(frame?{mapFrame:frame}:{})};});
  }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
 }
 function createTeeSource(refs,excludedHoles=[7,15],audit=null){

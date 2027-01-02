@@ -383,6 +383,49 @@ function holeVideoCandidates(shots,clips){
  const complete=clips.listed===clips.requested&&rows.every(r=>r.status==='ok'&&Number.isFinite(r.carry)&&r.carry>=2);
  return rows.map(({matches,...r})=>({...r,candidate:complete&&matches.length===1&&counts.get(matches[0])===1?matches[0]:null}));
 }
-root.Extras={decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+// R24: observed landing references, not a terrain-derived optimal target.
+function holeStrategy(shots,par,players,no){
+ const a=Array.isArray(shots)?shots:[];
+ const ordered=a.length>0&&a.every((x,i)=>x.ordinal===i+1);
+ const usable=x=>x&&Number.isFinite(x.distance)&&x.distance>=2&&!/컨시드|더블파/.test(x.ground||'');
+ const point=(x,i)=>({index:i+1,distance:x.distance,remain:Number.isFinite(x.remain)&&x.remain>=0?x.remain:null});
+ const fairway=ordered&&par>=4&&usable(a[0])&&teeGround(a[0].ground)==='fairway'?point(a[0],0):null;
+ const validBefore=x=>x&&['fairway','rough','bunker','apron'].includes(teeGround(x.ground))&&!/컨시드|더블파/.test(x.ground||'');
+ const greenIndex=ordered?a.findIndex((x,i)=>usable(x)&&String(x.ground).trim()==='그린'&&(i===0||validBefore(a[i-1]))):-1;
+ const green=greenIndex>=0?point(a[greenIndex],greenIndex):null;
+ const layup=ordered&&par===5&&usable(a[1])&&teeGround(a[1].ground)==='fairway'?point(a[1],1):null;
+ const putts=(players||[]).map(p=>p.holes?.find(h=>h.no===no)?.putts).filter(x=>Number.isInteger(x)&&x>=0);
+ return {ordered,fairway,green,layup,putting:{n:putts.length,mean:root.Golf.mean(putts),three:root.Golf.pct(putts.filter(x=>x>=3).length,putts.length)}};
+}
+// The course's R-format integer coordinate component matched observed shot/remaining distances.
+// Only extrapolate within a bounded range along a verified prior fairway-shot direction.
+function driverRoute(shots,geometry,strategy,average,par){
+ if(par<4||!strategy?.fairway||!geometry||!Number.isFinite(average)||average<=0||average>400)return null;
+ const raw=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)?p.map(Math.trunc):null;
+ const dist=(a,b)=>a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):NaN;
+ const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(2,b*.03);
+ const first=shots[0],tee=raw(first.teePosition),land=raw(first.position),cup=raw(first.mapFrame?.cup);
+ const measured=dist(tee,land);
+ if(!close(measured,first.distance)||!close(dist(land,cup),first.remain)||measured<20)return null;
+ const ratio=average/measured;
+ if(ratio<.5||ratio>1.2)return null;
+ const t=geometry.points.find(p=>p.index===0),l=geometry.points.find(p=>p.index===1);
+ if(!t||!l)return null;
+ const landing={x:t.x+(l.x-t.x)*ratio,y:t.y+(l.y-t.y)*ratio};
+ if(landing.x<0||landing.x>351||landing.y<0||landing.y>541)return null;
+ const world=[tee[0]+(land[0]-tee[0])*ratio,tee[1]+(land[1]-tee[1])*ratio];
+ const candidate=par===5?strategy.layup:strategy.green;
+ let target=null;
+ if(candidate&&candidate.index>1){const shot=shots[candidate.index-1],w=raw(shot.position),p=geometry.points.find(p=>p.index===candidate.index);
+  if(p&&close(dist(w,cup),shot.remain)){target={x:p.x,y:p.y,index:candidate.index,distance:dist(world,w),type:par===5?'fairway':'green'};}
+ }
+ return {landing,remaining:dist(world,cup),target};
+}
+function carryCandidates(summary,target){
+ if(!Number.isFinite(target)||target<=0||target>400)return [];
+ return (summary?.groups||[]).filter(g=>['DRIVER','WOOD','UTILITY','IRON','WEDGE'].includes(g.club)&&g.n>=3&&Number.isFinite(g.mean)&&Number.isFinite(g.min)&&Number.isFinite(g.max)&&target>=g.min&&target<=g.max)
+ .map(g=>({...g,gap:Math.abs(g.mean-target)})).sort((a,b)=>a.gap-b.gap||b.n-a.n);
+}
+root.Extras={holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 

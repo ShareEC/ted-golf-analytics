@@ -62,3 +62,18 @@ ok(model);eq(model.valid,2);eq(model.segments.length,2);ok(Math.abs(model.points
 eq(X.recordedShotGeometry(original,'100001081',1),null);eq(X.recordedShotGeometry(original,'100001080',2),null);eq(X.recordedShotGeometry(original,'100001080',1,'https://i.gzcdn.net/images/cc/wrong.jpg'),null);eq(X.recordedShotGeometry([original[0],{...original[1],mapFrame:null}],'100001080',1),null);
 eq(recordedMapFrame({ciCode:100001080,holeNo:1,mapLeft:1,mapTop:0,mapRight:232,mapBottom:357,holeX:1,holeY:1,yardageImage:'/images/cc/fixture/1.jpg'}),null);
 console.log(n+' total recorded shot map assertions passed');
+
+// R24 strategy: observed first fairway and green approach, validated projected distance.
+{
+ const frame={courseId:'100001080',hole:1,width:232,height:357,image:'https://i.gzcdn.net/images/cc/fixture/1.jpg',cup:[6400.511,6000.504]};
+ const base={mapFrame:frame,teePosition:[6000.511,6000.530]};
+ const shots=[{...base,ordinal:1,position:[6200.512,6000.515],distance:200,remain:200,ground:'페어웨이'},{...base,ordinal:2,position:[6390.511,6000.505],distance:190,remain:10,ground:'그린'}];
+ const g=X.recordedShotGeometry(shots,'100001080',1),q=X.holeStrategy(shots,4,[{holes:[{no:1,putts:2}]},{holes:[{no:1,putts:3}]}],1);
+ assert.equal(q.green.index,2);assert.equal(q.putting.three,50);assert.equal(q.fairway.remain,200);
+ const route=X.driverRoute(shots,g,q,180,4);assert.equal(route.remaining,220);assert.equal(route.target.distance,210);
+ assert.equal(X.driverRoute(shots,g,q,300,4),null);assert.equal(X.driverRoute([{...shots[0],remain:100},shots[1]],g,q,180,4),null);
+ assert.equal(X.holeStrategy(shots.map(x=>({...x,ordinal:undefined})),4,[],1).fairway,null);
+ const profile=X.clubSampleSummary({listed:6,requested:6,rows:[180,200,220].map(carry=>({status:'ok',club:'WOOD',carry})).concat([200,210].map(carry=>({status:'ok',club:'IRON',carry})),[{status:'ok',club:'PUTTER',carry:210}])});
+ assert.deepEqual(X.carryCandidates(profile,210).map(x=>x.club),['WOOD']);assert.deepEqual(X.carryCandidates(profile,250),[]);
+ console.log('R24 course strategy assertions passed');
+}
