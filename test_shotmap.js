@@ -77,3 +77,18 @@ console.log(n+' total recorded shot map assertions passed');
  assert.deepEqual(X.carryCandidates(profile,210).map(x=>x.club),['WOOD']);assert.deepEqual(X.carryCandidates(profile,250),[]);
  console.log('R24 course strategy assertions passed');
 }
+
+// R25: auto plan for both an observed fairway route and a missing fairway anchor;
+// 3+ shots use a continuous chain and map interpolation, not manual carry input.
+{
+ const frame={courseId:'100001080',hole:1,width:232,height:357,image:'https://i.gzcdn.net/images/cc/fixture/1.jpg',cup:[6520.511,6000.504]};
+ const base={mapFrame:frame,teePosition:[6000.511,6000.530]};
+ const shots=[{...base,ordinal:1,position:[6200.512,6000.520],distance:200,remain:320,ground:'페어웨이'},{...base,ordinal:2,position:[6400.512,6000.510],distance:200,remain:120,ground:'페어웨이'},{...base,ordinal:3,position:[6510.511,6000.505],distance:110,remain:10,ground:'그린'}];
+ const g=X.recordedShotGeometry(shots,'100001080',1);
+ const profile=X.clubSampleSummary({listed:4,requested:4,rows:[{status:'ok',club:'DRIVER',carry:180},{status:'ok',club:'WOOD',carry:200},{status:'ok',club:'IRON',carry:130},{status:'ok',club:'PUTTER',carry:3}]});
+ const q=X.automaticHolePlan(shots,g,5,profile,250);assert.equal(q.steps.length,3);assert.equal(q.complete,true);assert.equal(q.driverSample,1);assert.equal(Math.round(q.steps[0].distance),180);assert.equal(q.steps[0].club,'DRIVER');assert.equal(Math.round(q.steps[1].distance),200);assert.equal(Math.round(q.steps[2].distance),130);assert.equal(q.steps[2].club,'IRON');assert.deepEqual(q.steps[1].from,q.steps[0].to);assert.deepEqual(q.steps[2].from,q.steps[1].to);assert.equal(q.puttReference,10);
+ const poor=shots.map(s=>({...s,ground:s.ground==='페어웨이'?'러프':s.ground}));const p=X.automaticHolePlan(poor,X.recordedShotGeometry(poor,'100001080',1),5,null,220);assert.equal(p.fairwayAnchors,0);assert.equal(p.steps.length>=2,true);assert.equal(Math.round(p.steps[0].distance),220);assert.equal(p.steps[0].club,null);
+ const test3=[{...base,mapFrame:{...frame,cup:[6180.511,6000.504]},position:[6179.511,6000.505],distance:178.5,remain:1,ordinal:1,ground:'그린'}];const r=X.automaticHolePlan(test3,X.recordedShotGeometry(test3,'100001080',1),3,null,220);assert.equal(r.complete,true);assert.equal(r.steps.length,1);
+ assert.equal(X.automaticHolePlan(shots,null,5,profile,250),null);
+ console.log('R25 automatic course plan assertions passed');
+}

@@ -342,7 +342,7 @@ with sync_playwright() as p:
    data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
   else:
    i=int(url.split('/')[-1])
-   data={'scorecardInfo':{'userId':'test-uid-'+str(i),'avgDistance':220,'maxDistance':260,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':h,'basicPar':3 if h==6 else 4,'score':0,'puttingCount':2} for h in range(1,19)]}
+   data={'scorecardInfo':{'userId':'test-uid-'+str(i),'avgDistance':220,'maxDistance':260,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':h,'basicPar':5 if 'capture-test.invalid' in route.request.frame.url and h==4 else 3 if h==6 else 4,'score':0,'puttingCount':2} for h in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
  def shot_response(route):
   url=route.request.url
@@ -681,6 +681,10 @@ with sync_playwright() as p:
    h=int(url.split('/')[-2]);shot={'ciCode':100001080,'holeNo':h,'mapLeft':0,'mapTop':0,'mapRight':232,'mapBottom':357,'holeX':6400+h+.5110,'holeY':6000.5040,'teeX':6000.5110,'teeY':6000.5300,'x':6200+h+.5120,'y':6000.5150,'distance':200+h,'remain':200,'shot':'1st','ground':'페어웨이','yardageImage':f'/images/cc/fixture/{h}.jpg'}
    records=[shot]
    if h==3:records.append({**shot,'shot':'2nd','x':6393.5110,'y':6000.5050,'distance':190,'remain':10,'ground':'그린'})
+   if h==4:
+    shot.update(holeX=6524.5110,remain=320)
+    records.append({**shot,'shot':'2nd','x':6404.5110,'y':6000.5100,'distance':200,'remain':120,'ground':'페어웨이'})
+    records.append({**shot,'shot':'3rd','x':6514.5110,'y':6000.5050,'distance':110,'remain':10,'ground':'그린'})
    route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=records);return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'userId':'PRIVATE_TEST'}])
  capture.route('https://lobby.golfzon.com/**',capture_response)
@@ -742,13 +746,24 @@ with sync_playwright() as p:
  assert capture.locator('#courseStrategy').is_visible()
  assert capture.locator('#courseReference').get_attribute('open') is None
  capture.locator('#strategyHole').select_option('3')
- capture.wait_for_function("document.getElementById('strategyLanding').textContent.includes('이전 그린 도달 지점')")
- assert '클럽 미확인' in capture.locator('#strategyKpis').inner_text()
- capture.locator('#strategyClubLoad').click()
- capture.wait_for_function("document.getElementById('strategyKpis').textContent.includes('180.0m')")
+ capture.wait_for_function("document.getElementById('strategyKpis').textContent.includes('180.0m') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===2")
  assert '드라이버 캐리' in capture.locator('#strategyKpis').inner_text()
- assert '213.0' in capture.locator('#strategyCarry').input_value() or float(capture.locator('#strategyCarry').input_value())==213
- assert '우드' in capture.locator('#strategyClubCandidates').inner_text()
+ assert capture.locator('#strategyCarry,#strategyClubLoad').count()==0
+ assert '180.0m' in capture.locator('#strategyLanding [data-plan-step="1"]').inner_text()
+ assert '213.0m' in capture.locator('#strategyLanding [data-plan-step="2"]').inner_text()
+ assert '우드' in capture.locator('#strategyLanding [data-plan-step="2"]').inner_text()
+ assert capture.locator('#strategyMap .strategy-planned-shot').count()==2
+ capture.locator('#strategyMap .strategy-planned-shot').first.wait_for(state='visible')
+ capture.locator('#strategyHole').select_option('4')
+ capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/4.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===3")
+ assert '서드샷' in capture.locator('#strategyLanding [data-plan-step="3"]').inner_text()
+ assert capture.locator('#strategyMap .strategy-planned-shot[data-step="3"]').count()==1
+ capture.locator('#strategyMap .strategy-planned-shot[data-step="3"]').wait_for(state='visible')
+ capture.locator('#strategyHole').select_option('1')
+ capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/1.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length>=2")
+ assert capture.locator('#strategyMap .strategy-planned-shot').count()>=2
+ capture.locator('#strategyHole').select_option('3')
+ capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/3.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===2")
  assert '18/18홀 동일' in capture.locator('#strategyGreen').inner_text()
  assert '경사' in capture.locator('#strategySlope').inner_text()
  capture.locator('#strategyWind').select_option('head')

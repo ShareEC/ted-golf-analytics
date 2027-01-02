@@ -426,6 +426,75 @@ function carryCandidates(summary,target){
  return (summary?.groups||[]).filter(g=>['DRIVER','WOOD','UTILITY','IRON','WEDGE'].includes(g.club)&&g.n>=3&&Number.isFinite(g.mean)&&Number.isFinite(g.min)&&Number.isFinite(g.max)&&target>=g.min&&target<=g.max)
  .map(g=>({...g,gap:Math.abs(g.mean-target)})).sort((a,b)=>a.gap-b.gap||b.n-a.n);
 }
-root.Extras={holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+// R25: plan a chain along verified map anchors. Interpolation is a distance
+// scenario, not a terrain-certified safe location or a predicted ball flight.
+function automaticHolePlan(shots,g,par,profile,cardAverage){
+ if(!g||!Array.isArray(shots)||!shots.length)return null;
+ const raw=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)?p.map(Math.trunc):null;
+ const d=(a,b)=>a&&b?Math.hypot(a[0]-b[0],a[1]-b[1]):NaN;
+ const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=Math.max(2,b*.03);
+ const first=shots[0],tw=raw(first.teePosition),cw=raw(first.mapFrame?.cup),tp=g.points.find(p=>p.index===0);
+ if(!tw||!cw||!tp||!g.cup||d(tw,cw)<10)return null;
+ const candidates=shots.map((s,i)=>{const world=raw(s.position),p=g.points.find(x=>x.index===i+1),remaining=d(world,cw);
+ return p&&world&&close(remaining,s.remain)?{world,x:p.x,y:p.y,remaining,index:i+1,kind:teeGround(s.ground),ground:String(s.ground||''),distance:s.distance}:null;});
+ const firstMovement=close(d(tw,raw(first.position)),first.distance)&&first.distance>=20;
+ if(!firstMovement&&!candidates.some(x=>x&&x.remaining>=20))return null;
+ const start={world:tw,x:tp.x,y:tp.y,remaining:d(tw,cw),kind:'tee'};
+ const pin={world:cw,x:g.cup.x,y:g.cup.y,remaining:0,kind:'pin'};
+ // Do not use putt endpoints as green-entry targets.
+ const green=candidates.find((x,i)=>x&&x.ground.trim()==='그린'&&x.distance>=2&&(i===0||teeGround(shots[i-1]?.ground)!=='green'));
+ const end=green?{...green,kind:'green'}:pin;
+ const guide=[start];
+ for(const a of candidates){if(!a||a.kind!=='fairway'||/컨시드|더블파/.test(a.ground)||a.index>=(green?.index??Infinity))continue;
+  if(a.remaining<guide[guide.length-1].remaining-5&&a.remaining>end.remaining+5&&d(guide[guide.length-1].world,a.world)>10)guide.push(a);
+ }
+ guide.push(end);
+ const groups=(profile?.groups||[]).filter(x=>['DRIVER','WOOD','UTILITY','IRON','WEDGE'].includes(x.club)&&x.n>=1&&Number.isFinite(x.mean)&&x.mean>0&&x.mean<=400);
+ const driver=groups.find(x=>x.club==='DRIVER'),nonDriver=groups.filter(x=>x.club!=='DRIVER').sort((a,b)=>b.mean-a.mean);
+ const avg=driver?.mean??(Number.isFinite(cardAverage)&&cardAverage>0&&cardAverage<=400?cardAverage:null);
+ const previous=shots.map((s,i)=>({s,i})).filter(({s,i})=>(par===3||i>0)&&Number.isFinite(s.distance)&&s.distance>=10&&s.distance<=350&&['fairway','green','rough','bunker','apron'].includes(teeGround(s.ground))&&!(i>0&&teeGround(shots[i-1]?.ground)==='green')&&!/홀인|컨시드|더블파/.test(s.ground)).map(x=>x.s.distance).sort((a,b)=>b-a);
+ const previousBudget=previous[0]??null;
+ const near=(length,allowDriver=false)=>(allowDriver?groups:nonDriver).filter(x=>length>=x.min&&length<=x.max||Math.abs(x.mean-length)<=Math.max(8,x.mean*.08)).sort((a,b)=>Math.abs(a.mean-length)-Math.abs(b.mean-length)||b.n-a.n)[0]??null;
+ const interp=(a,b,t)=>{const world=[a.world[0]+(b.world[0]-a.world[0])*t,a.world[1]+(b.world[1]-a.world[1])*t];return {world,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,remaining:d(world,cw),kind:'estimated'};};
+ // Intersect the distance circle with the successive observed-course guide
+ // segments; every interpolated map position stays between two validated anchors.
+ function advance(from,seg,budget){
+  let a=from;
+  for(let i=seg;i<guide.length;i++){
+   const b=guide[i],len=d(from.world,b.world);
+   if(i===guide.length-1&&len<=budget+1)return {target:b,next:i+1};
+   if(len>=budget&&budget>0){
+    const vx=b.world[0]-a.world[0],vy=b.world[1]-a.world[1],ux=a.world[0]-from.world[0],uy=a.world[1]-from.world[1],A=vx*vx+vy*vy,B=2*(ux*vx+uy*vy),C=ux*ux+uy*uy-budget*budget;
+    if(A>0){const t=(-B+Math.sqrt(Math.max(0,B*B-4*A*C)))/(2*A);if(t>=-1e-8&&t<=1+1e-8){if(t>=.999999)return {target:b,next:i+1};return {target:interp(a,b,Math.max(0,t)),next:i};}}
+   }
+   a=b;
+  }
+  return {target:end,next:guide.length};
+ }
+ const steps=[];let from=start,seg=1;
+ for(let i=0;i<6&&seg<guide.length;i++){
+  const left=d(from.world,end.world);if(left<1)break;
+  let budget,source,club=null;
+  if(i===0&&par>=4&&avg!==null){budget=avg;source=driver?'드라이버 평균 캐리':'카드 평균 비거리';club=driver||null;}
+  else {
+   const direct=near(left,par===3&&i===0);
+   if(direct){budget=left;club=direct;source='관측 캐리 근접';}
+   else if(nonDriver.length&&nonDriver[0].mean<left){budget=nonDriver[0].mean;club=nonDriver[0];source='관측 평균 캐리';}
+   else if(previousBudget&&previousBudget<left-Math.max(5,left*.05)){budget=previousBudget;source='이전 실제 샷 거리';}
+   else {budget=left;source='잔여 직선거리';club=near(left,par===3&&i===0);}
+  }
+  // On doglegs, a reachable later waypoint may be preferable to a direct pin.
+  // No extrapolation beyond the last verified target is allowed.
+  const r=advance(from,seg,budget),target=r.target,length=d(from.world,target.world);
+  if(length<1)break;
+  if(Math.abs(length-budget)>Math.max(8,budget*.08)){club=near(length,par===3&&i===0);source='목표까지 직선거리';}
+  if(!club&&!(i===0&&par>=4&&source==='카드 평균 비거리'))club=near(length,par===3&&i===0);
+  const reached=r.next>=guide.length;
+  steps.push({no:i+1,from,to:target,distance:length,remaining:target.remaining,club:club?.club??null,sample:club?.n??0,clubMean:club?.mean??null,source,reached});
+  from=target;seg=r.next;
+ }
+ return {steps,guide,green:!!green,pin,complete:steps.length>0&&steps[steps.length-1].reached,driverAverage:avg,driverSample:driver?.n??0,driverSource:driver?'나스모 드라이버 캐리':avg===null?'미확인':'스코어카드 평균 비거리 (클럽 미확인)',fairwayAnchors:guide.filter(x=>x.kind==='fairway').length,puttReference:green?d(green.world,cw):null};
+}
+root.Extras={automaticHolePlan,holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 
