@@ -412,6 +412,9 @@ function strategyTerrain(v,g,shots){
  const key=JSON.stringify([g.image,g.points,g.cup,scale]);
  if(v.terrainKey===key)return v.terrain;
  v.terrainKey=key;v.terrain=null;v.terrainState='loading';
+ // Use the verified reference grid before attempting browser-dependent CORS image reads.
+ const reference=Extras.referenceTerrain(shots,g,scale);
+ if(reference){v.terrain=reference;v.terrainState='reference';return reference;}
  if(!terrainImageCache.has(g.image)){
   const task=new Promise(resolve=>{
    const img=new Image();img.crossOrigin='anonymous';
@@ -437,12 +440,15 @@ function renderStrategyMap(v,g,plan,meta){
  root.dataset.key=key;
  const pts=g?g.points.map(p=>'<g class="map-point" opacity=".75"><circle cx="'+p.x+'" cy="'+p.y+'" r="5" fill="#2165c3" stroke="#fff" stroke-width="1.3"/><text x="'+p.x+'" y="'+(p.y+3)+'" text-anchor="middle">'+(p.index||'T')+'</text></g>').join(''):'';
  const cup=g?'<g><path d="M'+g.cup.x+' '+g.cup.y+' v-19 l13 5 -13 5" stroke="#15222c" stroke-width="2" fill="#ff7064"/><circle cx="'+g.cup.x+'" cy="'+g.cup.y+'" r="6.5" fill="none" stroke="#fff" stroke-width="2"/></g>':'';
- const plans=plan?.steps?.length?plan.steps.map(s=>'<g class="strategy-planned-shot" data-step="'+s.no+'"><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+s.to.x+'" y2="'+s.to.y+'" stroke="#172331" stroke-width="5" stroke-linecap="round"/><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+s.to.x+'" y2="'+s.to.y+'" stroke="#ffcd53" stroke-width="3" stroke-dasharray="7 3" stroke-linecap="round"/><circle cx="'+s.to.x+'" cy="'+s.to.y+'" r="'+Math.min(s.to.margin,12)/plan.scale+'" fill="#ffcd5330" stroke="#ffcd53" stroke-width="1.4"/><circle cx="'+s.to.x+'" cy="'+s.to.y+'" r="10" fill="#ffae35" stroke="#172331" stroke-width="2"/><text x="'+s.to.x+'" y="'+(s.to.y+3.5)+'" text-anchor="middle" fill="#14202c" font-size="11" font-weight="800">'+s.no+'</text><title>'+s.no+'번 목표 · '+strategyDistance(s.distance)+' · '+(s.to.kind==='green'?'그린':'페어웨이')+'</title></g>').join(''):'';
+ const plans=plan?.steps?.length?plan.steps.map(s=>{
+  const x=s.to.x,y=s.to.y,label=(s.no===1?'티샷':s.no===2?'세컨드':s.no===3?'서드':s.no+'번')+' '+Math.round(s.distance)+'m',lx=x>215?Math.max(3,x-94):Math.min(264,x+14),ly=Math.min(518,Math.max(3,y-11));
+  return '<g class="strategy-planned-shot" data-step="'+s.no+'"><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+x+'" y2="'+y+'" stroke="#172331" stroke-width="5.5" stroke-linecap="round"/><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+x+'" y2="'+y+'" stroke="#ffcd53" stroke-width="3.5" stroke-dasharray="7 3" stroke-linecap="round"/><circle cx="'+x+'" cy="'+y+'" r="'+Math.min(s.to.margin,12)/plan.scale+'" fill="#ffcd5330" stroke="#ffcd53" stroke-width="1.5"/><circle class="strategy-target-marker" cx="'+x+'" cy="'+y+'" r="11" fill="#ffae35" stroke="#172331" stroke-width="2.5"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="#14202c" font-size="12" font-weight="800">'+s.no+'</text><g class="strategy-target-label" pointer-events="none"><rect x="'+lx+'" y="'+ly+'" width="83" height="22" rx="5" fill="#172331" stroke="#ffcd53" stroke-width="1.2"/><text x="'+(lx+41.5)+'" y="'+(ly+14.5)+'" text-anchor="middle" fill="#ffdf87" font-size="11" font-weight="800">'+label+'</text></g><title>'+s.no+'번 목표 · '+strategyDistance(s.distance)+' · '+(s.to.kind==='green'?'그린':'페어웨이')+'</title></g>';
+ }).join(''):'';
  const putt=plan?.green&&plan.complete&&plan.steps.length?'<line x1="'+plan.steps.at(-1).to.x+'" y1="'+plan.steps.at(-1).to.y+'" x2="'+g.cup.x+'" y2="'+g.cup.y+'" stroke="#fff" stroke-width="2" stroke-dasharray="2 2"/>':'';
  root.innerHTML='<div class="shot-map-frame"><img class="shot-map-background" src="'+esc(url)+'" alt="홀 코스 지도" referrerpolicy="no-referrer">'+(g?'<svg viewBox="0 0 351 541" role="img" aria-label="이전 기록과 번호가 표시된 자동 공략 목표" hidden>'+pts+plans+putt+cup+'</svg>':'')+'</div>';
  const im=root.querySelector('img'),svg=root.querySelector('svg');
  const check=()=>{if(!im.isConnected)return;const ok=im.naturalWidth>0&&Math.abs(im.naturalWidth/im.naturalHeight-232/357)<=.035;if(svg)svg.toggleAttribute('hidden',!ok);
- status.textContent=!im.naturalWidth?'지도 이미지 미수신':g&&!ok?'지도 비율 불일치 · 위치 표시 보류':g?plans?'주황 번호: 공략 목표 · 파란 점: 실제 기록 · 붉은 깃발: 폴대':'파란 점: 실제 기록 · 붉은 깃발: 폴대':'공식 홀 지도 · 검증된 좌표 미확보';};
+ status.textContent=!im.naturalWidth?'지도 이미지 미수신':g&&!ok?'지도 비율 불일치 · 위치 표시 보류':g?plans?'주황 번호·거리: 추천 착지점 · 파란 점: 실제 기록':'공략 목표 미표시 · 파란 점은 실제 기록':'공식 홀 지도 · 검증된 좌표 미확보';};
  im.addEventListener('load',check,{once:true});im.addEventListener('error',check,{once:true});if(im.complete)check();else status.textContent='지도 확인 중…';
 }
 function renderStrategySteps(v,plan,h){

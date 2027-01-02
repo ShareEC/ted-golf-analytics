@@ -13,7 +13,7 @@ with sync_playwright() as p:
  page.route('https://lobby.golfzon.com/**/details/hole-info',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}))
  errs=[];page.on('pageerror',lambda e:(errs.append(str(e)),print('BROWSER ERROR:',str(e),flush=True)))
  html=(base/'index.html').read_text()
- for name in ['metrics.js','api.js','fun.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
+ for name in ['metrics.js','api.js','fun.js','terrain-reference.js','extras.js','extra-ui.js','competition.js','competition-ui.js','dashboard.js','app.js']:
   html,n=re.subn(r'<script src="'+re.escape(name)+r'(?:\?[^" ]*)?"></script>',lambda _: '<script>'+ (base/name).read_text()+'</script>',html)
   assert n==1,name
  page.route('https://fairway.golfzon.com/**',lambda r:r.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'}));page.route('https://ted-browser-test.invalid/**',lambda r:r.fulfill(status=200,content_type='text/html',body=html));page.goto('https://ted-browser-test.invalid/?event=1340303');page.wait_for_function("document.getElementById('status').textContent.includes('조회 실패')");assert '오류/제약' in page.locator('#connectionSummary').inner_text();assert page.locator('#views').is_hidden();assert page.locator('#permission').count()==0;assert page.locator('#names').count()==0;page.locator('#sourceTools').evaluate('(e)=>e.hidden=false');page.locator('#demo').click();page.wait_for_selector('#viewNav');assert page.locator('#rankRows tbody tr').count()==8;page.locator('#rankSearch').fill('버디');assert page.locator('#rankRows tbody tr').count()==1;page.locator('#rankRows button[data-player-index]').click();assert page.locator('#view-personal').is_visible();assert page.locator('#player').input_value()=='1';page.locator('#player').select_option('0');page.locator('[data-view=compare]').click();assert page.locator('#competitionPanel').count()==0;assert page.locator('#recommendedRivals button').count()==3
@@ -758,12 +758,27 @@ with sync_playwright() as p:
  assert '페어웨이 내부' in capture.locator('#strategyLanding [data-plan-step="1"]').inner_text()
  assert '그린 내부' in capture.locator('#strategyLanding [data-plan-step="2"]').inner_text()
  assert capture.locator('#strategyMap .strategy-planned-shot').count()==2
+ assert capture.locator('#strategyMap .strategy-target-label').count()==2
+ assert capture.locator('#strategyMap .strategy-target-marker').first.is_visible()
  capture.locator('#strategyMap .strategy-planned-shot').first.wait_for(state='visible')
  capture.locator('#strategyHole').select_option('4')
  capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/4.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===3")
  assert '서드샷' in capture.locator('#strategyLanding [data-plan-step="3"]').inner_text()
  assert capture.locator('#strategyMap .strategy-planned-shot[data-step="3"]').count()==1
  capture.locator('#strategyMap .strategy-planned-shot[data-step="3"]').wait_for(state='visible')
+ # R27: reference grid is independent of browser image CORS; exact map and pin only.
+ capture.evaluate('''() => {
+  const shots=strategyView.shots.shots,g=Extras.recordedShotGeometry(shots,mediaSource.courseId,4),t=strategyView.terrain;
+  const bytes=t.candidates.flatMap(p=>{const x=Math.round(p.x*232/351-.5),y=Math.round(p.y*357/541-.5);return [x,y&255,(y>>8)|(p.kind==='green'?2:0),Math.min(255,Math.floor(p.margin/t.scale*2))]});
+  TED_TERRAIN_REFERENCE[g.image]={hole:4,pin:[g.cup.x,g.cup.y],scale:t.scale,encoding:'xykm-v1',data:btoa(String.fromCharCode(...bytes))};
+ }''')
+ capture.locator('#strategyHole').select_option('3')
+ capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/3.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===2")
+ capture.route('https://i.gzcdn.net/images/cc/fixture/4.jpg',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="498" height="768"><rect width="498" height="768" fill="#285b24"/></svg>'))
+ capture.locator('#strategyHole').select_option('4')
+ capture.wait_for_function("strategyView?.terrainState==='reference' && document.querySelectorAll('#strategyLanding [data-plan-step]').length===3")
+ capture.locator('#strategyMap .strategy-target-marker').first.wait_for(state='visible')
+ assert capture.locator('#strategyMap .strategy-target-label').count()==3
  capture.locator('#strategyHole').select_option('1')
  capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/1.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length>=2")
  assert capture.locator('#strategyMap .strategy-planned-shot').count()>=2

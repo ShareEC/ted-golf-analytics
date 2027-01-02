@@ -119,3 +119,23 @@ console.log(n+' total recorded shot map assertions passed');
  assert.equal(X.terrainHolePlan(shots,g,4,null,200,dark).steps.length,0);
  console.log('R26 terrain safety candidate tests passed');
 }
+
+// R27 — known-map reference candidates remain usable without canvas/CORS.
+{
+ const ref=require('./terrain-reference.js'),entries=Object.entries(ref);
+ assert.equal(entries.length,18);
+ for(const [image,r] of entries){
+  assert.match(image,/^https:\/\/i\.gzcdn\.net\/images\/cc\/yardage\/entire\//);
+  const g={image,cup:{x:r.pin[0],y:r.pin[1]},points:[{index:0,x:175,y:450}]};
+  const shots=[{mapFrame:{courseId:'100001080',hole:r.hole}}];
+  const t=X.referenceTerrain(shots,g,r.scale,ref);
+  assert(t&&t.greenCount>0&&t.fairwayCount>0&&t.source==='reference');
+  assert(t.candidates.every(c=>c.kind==='green'?c.margin>=3.5:c.margin>=5));
+  assert.equal(X.referenceTerrain(shots,{...g,cup:{x:g.cup.x+10,y:g.cup.y}},r.scale,ref),null);
+  assert.equal(X.referenceTerrain(shots,g,r.scale*1.1,ref),null);
+  const q=t.candidates.find(c=>c.kind==='fairway');
+  const blocked=X.referenceTerrain([{...shots[0],ground:'벙커'}],{...g,points:[...g.points,{...q,index:1}]},r.scale,ref);
+  assert(blocked.candidates.every(c=>Math.hypot(c.x-q.x,c.y-q.y)*r.scale>=6));
+ }
+ console.log('R27 18 derived map reference and guard tests passed');
+}

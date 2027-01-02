@@ -540,6 +540,27 @@ function terrainRaster(rgba,w,h,g,scale,shots){
  }
  return {candidates,scale,greenCount:candidates.filter(p=>p.kind==='green').length,fairwayCount:candidates.filter(p=>p.kind==='fairway').length};
 }
+// R27: pre-analysed candidate grids for the exact verified course/map/pin.
+// Data contain only candidate coordinates and estimated clearance, not source image pixels.
+function referenceTerrain(shots,g,scale,reference=root.TED_TERRAIN_REFERENCE){
+ if(!reference||!g||!g.cup||!(scale>0)||shots?.[0]?.mapFrame?.courseId!=='100001080')return null;
+ const r=reference[g.image],frame=shots[0].mapFrame;
+ if(!r||r.hole!==frame.hole||r.encoding!=='xykm-v1'||Math.abs(scale/r.scale-1)>.05||Math.hypot(g.cup.x-r.pin[0],g.cup.y-r.pin[1])>3)return null;
+ let data;try{data=atob(r.data);}catch(e){return null;}
+ if(data.length%4||data.length>60000)return null;
+ const hazards=g.points.filter(p=>p.index>0&&['rough','bunker','penalty','drop','ob','apron'].includes(teeGround(shots[p.index-1]?.ground)));
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)*scale,candidates=[];
+ for(let i=0;i<data.length;i+=4){
+  const x=data.charCodeAt(i),y=data.charCodeAt(i+1)+((data.charCodeAt(i+2)&1)<<8),kind=(data.charCodeAt(i+2)&2)?'green':'fairway';
+  if(x>=232||y>=357)continue;
+  const p={x:(x+.5)*351/232,y:(y+.5)*541/357,kind};
+  let margin=data.charCodeAt(i+3)*.5*scale;
+  for(const bad of hazards)margin=Math.min(margin,distance(p,bad)-6);
+  if(margin<(kind==='green'?3.5:5))continue;
+  candidates.push({...p,margin,remaining:distance(p,g.cup)});
+ }
+ return {candidates,scale,source:'reference',greenCount:candidates.filter(p=>p.kind==='green').length,fairwayCount:candidates.filter(p=>p.kind==='fairway').length};
+}
 function terrainScale(shots,g){
  if(!g||!shots?.length||!g.cup)return null;
  const p=g.points.find(p=>p.index===0),s=shots[0],t=s.teePosition,c=s.mapFrame?.cup;
@@ -589,6 +610,6 @@ function terrainHolePlan(shots,g,par,profile,cardAverage,terrain){
  return {steps,scale,green:complete,complete,puttReference:complete?steps.at(-1).remaining:null,reason:complete?'':reason||'추가 샷 필요',driverAverage:avg};
 }
 
-root.Extras={terrainRaster,terrainScale,terrainHolePlan,automaticHolePlan,holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={referenceTerrain,terrainRaster,terrainScale,terrainHolePlan,automaticHolePlan,holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 
