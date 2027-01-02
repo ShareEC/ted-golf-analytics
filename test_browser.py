@@ -570,6 +570,8 @@ with sync_playwright() as p:
  assert '수동 근사 보정 통과' in media.locator('#shotCalResult').inner_text()
  media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('수동 근사 보정')")
  assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==3
+ assert media.locator('#holeMapBody .shot-map-frame svg').is_visible()
+ assert media.locator('#holeMapBody .shot-map-frame svg').get_attribute('hidden') is None
  media.locator('#shotCalReset').click()
  assert '최소 3개' in media.locator('#shotCalResult').text_content()
  assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==0
@@ -602,6 +604,8 @@ with sync_playwright() as p:
  media.locator('#shotCalSave').click()
  media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('저장된 근사 보정')")
  assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==3
+ assert media.locator('#holeMapBody .shot-map-frame svg').is_visible()
+ assert media.locator('#holeMapBody .shot-map-frame svg').get_attribute('hidden') is None
  assert media.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('ted-shot-calibration-v1:')).length")==1
  media.locator('#shotCalTee').select_option('white')
  media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('미보정')")
@@ -609,6 +613,8 @@ with sync_playwright() as p:
  media.locator('#shotCalTee').select_option('black')
  media.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('저장된 근사 보정')")
  assert media.locator('#holeMapBody .shot-map-frame .map-point').count()==3
+ assert media.locator('#holeMapBody .shot-map-frame svg').is_visible()
+ assert media.locator('#holeMapBody .shot-map-frame svg').get_attribute('hidden') is None
  assert not media_errors,media_errors
  media.close()
  # R7 event switching, query identity and legacy storage isolation.
@@ -686,6 +692,16 @@ with sync_playwright() as p:
  capture.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('골프존 원본 좌표 적용')")
  assert capture.locator('#holeMapBody .map-point').count()==2
  assert capture.locator('#shotCalTee').count()==0
+ # R21: actual visibility, not merely DOM count. Confirm overlay paints above the image.
+ overlay=capture.locator('#holeMapBody .shot-map-frame svg')
+ marker=overlay.locator('.map-point circle').first
+ for label,width,height in [('mobile',390,844),('desktop',1360,1000)]:
+  capture.set_viewport_size({'width':width,'height':height})
+  assert overlay.is_visible() and overlay.get_attribute('hidden') is None
+  assert marker.is_visible()
+  marker.scroll_into_view_if_needed()
+  assert marker.evaluate("e=>{const r=e.getBoundingClientRect();const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.width>0&&r.height>0&&!!t&&t.closest('svg')===e.closest('svg')}"),label
+  capture.locator('#holeMapBody .shot-map-frame').screenshot(path=str(output/('recorded-map-'+label+'.png')))
  capture.close()
  b.close()
 

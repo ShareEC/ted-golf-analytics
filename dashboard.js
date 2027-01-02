@@ -222,7 +222,7 @@ function renderUncalibratedShotMap(v,r,root){
  const im=root.querySelector('img'),svg=root.querySelector('.shot-map-frame svg'),sel=root.querySelector('#shotCalPoint'),reset=root.querySelector('#shotCalReset');
  const stage=root.querySelector('#shotCalStage'),save=root.querySelector('#shotCalSave'),forget=root.querySelector('#shotCalForget');
  stage.disabled=true;save.disabled=true;let ready=false;
- const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;recordConnection('image',ready?'ok':'error',im.naturalWidth?im.naturalWidth+'×'+im.naturalHeight+(ready?'':' · 비율 불일치'):'이미지 로드 실패');svg.hidden=!ready;svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;stage.disabled=!ready||!canStage;save.disabled=!ready||!canSave;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':stored&&reusable.length?'저장된 근사 보정 · 지도 내 '+reusable.length+'/'+raw.length+'점':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
+ const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;recordConnection('image',ready?'ok':'error',im.naturalWidth?im.naturalWidth+'×'+im.naturalHeight+(ready?'':' · 비율 불일치'):'이미지 로드 실패');svg.toggleAttribute('hidden',!ready);svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;stage.disabled=!ready||!canStage;save.disabled=!ready||!canSave;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':stored&&reusable.length?'저장된 근사 보정 · 지도 내 '+reusable.length+'/'+raw.length+'점':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
  im.addEventListener('error',check,{once:true});im.addEventListener('load',check,{once:true});if(im.complete)check();
  else sel.disabled=true;
  im.addEventListener('click',e=>{if(!ready||sel.disabled||!sel.closest('details').open)return;const p=choices.find(p=>p.index===Number(sel.value));if(!p)return;const b=im.getBoundingClientRect();if(!b.width||!b.height)return;state.pairs.push({index:p.index,raw:p.position,map:[(e.clientX-b.left)/b.width*351,(e.clientY-b.top)/b.height*541]});renderUncalibratedShotMap(v,r,root);});
@@ -234,13 +234,13 @@ function renderUncalibratedShotMap(v,r,root){
 }
 // Map coordinates obtained directly from the same shot response. Distinct from manual estimates.
 function renderRecordedShotMap(root,g){
- const status=$('holeMapStatus'),point=p=>'<g class="map-point"><circle cx="'+p.x.toFixed(2)+'" cy="'+p.y.toFixed(2)+'" r="7" fill="'+(p.index?'#176b4a':'#314a3b')+'" stroke="white" stroke-width="1.5"/><text x="'+p.x.toFixed(2)+'" y="'+(p.y+3).toFixed(2)+'" text-anchor="middle">'+(p.index||'T')+'</text><title>'+esc(p.index?'샷 '+p.index+' · '+(p.distance??'—')+'m':'실제 티 좌표')+'</title></g>';
+ const status=$('holeMapStatus'),point=p=>'<g class="map-point"><circle cx="'+p.x.toFixed(2)+'" cy="'+p.y.toFixed(2)+'" r="7" fill="'+(p.index?'#164eac':'#172832')+'" stroke="white" stroke-width="1.5"/><text x="'+p.x.toFixed(2)+'" y="'+(p.y+3).toFixed(2)+'" text-anchor="middle">'+(p.index||'T')+'</text><title>'+esc(p.index?'샷 '+p.index+' · '+(p.distance??'—')+'m':'실제 티 좌표')+'</title></g>';
  const lines=g.segments.map(({from,to})=>'<line x1="'+from.x+'" y1="'+from.y+'" x2="'+to.x+'" y2="'+to.y+'" class="map-segment"/>').join('');
  const cup='<g><circle cx="'+g.cup.x+'" cy="'+g.cup.y+'" r="10" fill="none" stroke="#e5a32b" stroke-width="2.5"/><title>홀컵</title></g>';
  root.innerHTML='<div class="shot-map-frame"><img class="shot-map-background" src="'+esc(g.image)+'" alt="선택 라운드 원본 홀 지도" referrerpolicy="no-referrer"><svg viewBox="0 0 351 541" role="img" aria-label="원본 지도 좌표 기반 샷 경로" hidden style="display:none">'+lines+cup+g.points.map(point).join('')+'</svg></div><p class="small">T = 실제 티 좌표 · 노란 원 = 홀컵 · 숫자 = 기록 목록 순서</p>';
  const im=root.querySelector('img'),svg=root.querySelector('svg');status.textContent='원본 지도 좌표 · 이미지 확인 중';
  const check=()=>{if(!im.isConnected)return;const ok=im.naturalWidth>0&&Math.abs(im.naturalWidth/im.naturalHeight-232/357)<=.035;
-  svg.hidden=!ok;svg.style.display=ok?'block':'none';recordConnection('image',ok?'ok':'error',im.naturalWidth?im.naturalWidth+'×'+im.naturalHeight:'이미지 로드 실패');
+  svg.toggleAttribute('hidden',!ok);svg.style.display=ok?'block':'none';recordConnection('image',ok?'ok':'error',im.naturalWidth?im.naturalWidth+'×'+im.naturalHeight:'이미지 로드 실패');
   status.textContent=ok?'골프존 원본 좌표 적용 · '+g.valid+'/'+g.expected+'개 타격 위치 · 실제 티 및 홀컵':'원본 지도 로드/비율 확인 실패 · 좌표 표시 보류';
  };
  im.addEventListener('load',check,{once:true});im.addEventListener('error',check,{once:true});if(im.complete)check();
