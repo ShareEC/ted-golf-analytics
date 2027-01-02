@@ -685,6 +685,12 @@ with sync_playwright() as p:
     shot.update(holeX=6524.5110,remain=320)
     records.append({**shot,'shot':'2nd','x':6404.5110,'y':6000.5100,'distance':200,'remain':120,'ground':'페어웨이'})
     records.append({**shot,'shot':'3rd','x':6514.5110,'y':6000.5050,'distance':110,'remain':10,'ground':'그린'})
+   # Consistent map scale: world displacement maps to vertical pixels.
+   span=int(shot['holeX'])-int(shot['teeX'])
+   for z in records:
+    displacement=int(z['x'])-int(z['teeX'])
+    y=round(300-260*displacement/span)
+    z.update(teeX=int(z['teeX'])+.5110,teeY=6000.5300,holeX=int(z['holeX'])+.5110,holeY=6000.5040,x=int(z['x'])+.5110,y=6000+(500+y)/10000)
    route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=records);return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'userId':'PRIVATE_TEST'}])
  capture.route('https://lobby.golfzon.com/**',capture_response)
@@ -702,7 +708,7 @@ with sync_playwright() as p:
  assert 'PRIVATE_TEST' not in json.dumps(export) and 'test-uid' not in json.dumps(export)
  assert export['rows'][0]['shots'][0]['teePosition']==[6000,6000]
  # R22: a real adapter fixture loads the exact original map automatically after player/hole changes.
- capture.route('https://i.gzcdn.net/images/cc/fixture/**',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="498" height="768"><rect width="498" height="768" fill="#7baf78"/></svg>'))
+ capture.route('https://i.gzcdn.net/images/cc/fixture/**',lambda r:r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="498" height="768" viewBox="0 0 232 357"><rect width="232" height="357" fill="#285b24"/><rect x="79" y="54" width="64" height="255" rx="22" fill="#69ad58"/><ellipse cx="110" cy="40" rx="34" ry="23" fill="#7bbd70"/><ellipse cx="110" cy="177" rx="9" ry="10" fill="#dcd0a9"/></svg>'))
  capture.locator('#player').select_option('2')
  assert capture.locator('#calibrationOutput').input_value()==''
  capture.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('골프존 원본 좌표 적용')")
@@ -749,9 +755,8 @@ with sync_playwright() as p:
  capture.wait_for_function("document.getElementById('strategyKpis').textContent.includes('180.0m') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===2")
  assert '드라이버 캐리' in capture.locator('#strategyKpis').inner_text()
  assert capture.locator('#strategyCarry,#strategyClubLoad').count()==0
- assert '180.0m' in capture.locator('#strategyLanding [data-plan-step="1"]').inner_text()
- assert '213.0m' in capture.locator('#strategyLanding [data-plan-step="2"]').inner_text()
- assert '우드' in capture.locator('#strategyLanding [data-plan-step="2"]').inner_text()
+ assert '페어웨이 내부' in capture.locator('#strategyLanding [data-plan-step="1"]').inner_text()
+ assert '그린 내부' in capture.locator('#strategyLanding [data-plan-step="2"]').inner_text()
  assert capture.locator('#strategyMap .strategy-planned-shot').count()==2
  capture.locator('#strategyMap .strategy-planned-shot').first.wait_for(state='visible')
  capture.locator('#strategyHole').select_option('4')
@@ -766,9 +771,7 @@ with sync_playwright() as p:
  capture.wait_for_function("document.querySelector('#strategyMap img')?.src.endsWith('/3.jpg') && document.querySelectorAll('#strategyLanding [data-plan-step]').length===2")
  assert '18/18홀 동일' in capture.locator('#strategyGreen').inner_text()
  assert '경사' in capture.locator('#strategySlope').inner_text()
- capture.locator('#strategyWind').select_option('head')
- assert '맞바람' in capture.locator('#strategyWindNote').inner_text()
- assert '거리 수치 보정 없음' in capture.locator('#strategyWindNote').inner_text()
+ assert capture.locator('#strategyWind,#strategyWindNote').count()==0
  assert capture.locator('#strategyMap svg').is_visible()
  for width in [390,1360]:
   capture.set_viewport_size({'width':width,'height':844})

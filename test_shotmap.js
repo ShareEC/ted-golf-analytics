@@ -92,3 +92,30 @@ console.log(n+' total recorded shot map assertions passed');
  assert.equal(X.automaticHolePlan(shots,null,5,profile,250),null);
  console.log('R25 automatic course plan assertions passed');
 }
+
+// R26 — hazard-aware raster candidates with a bunker exactly on the nominal drive.
+{
+ const w=351,h=541,buf=new Uint8Array(w*h*4),fill=(x1,y1,x2,y2,c)=>{for(let y=y1;y<y2;y++)for(let x=x1;x<x2;x++)buf.set([...c,255],(y*w+x)*4);};
+ fill(0,0,w,h,[40,90,34]);fill(125,80,225,450,[106,170,96]);fill(140,32,210,81,[118,189,107]);
+ fill(155,245,195,285,[215,201,181]);fill(125,320,140,350,[80,145,185]);
+ const shots=[{teePosition:[6000,6000],position:[6200,6000],mapFrame:{cup:[6400,6000]},distance:200,remain:200,ground:'벙커'},
+ {position:[6400,6000],distance:200,remain:0,ground:'그린'}];
+ const g={cup:{x:175,y:60},points:[{index:0,x:175,y:460},{index:1,x:175,y:260},{index:2,x:175,y:60}]};
+ const scale=X.terrainScale(shots,g);assert.equal(scale,1);
+ const mask=X.terrainRaster(buf,w,h,g,scale,shots);
+ assert(mask.fairwayCount>0&&mask.greenCount>0);
+ const plan=X.terrainHolePlan(shots,g,4,{groups:[{club:'DRIVER',n:4,mean:200,min:190,max:210},{club:'WOOD',n:4,mean:200,min:190,max:210}]},200,mask);
+ assert(plan.steps.length>=2&&plan.complete);
+ assert.equal(plan.steps[0].to.kind,'fairway');
+ assert(plan.steps[0].to.margin>=5);
+ for(const step of plan.steps){
+  const {x,y}=step.to;assert(!(x>=155&&x<195&&y>=245&&y<285));assert(!(x>=125&&x<140&&y>=320&&y<350));
+  assert(step.to.kind==='fairway'||step.to.kind==='green');
+ }
+ assert.equal(plan.steps.at(-1).to.kind,'green');
+ assert.equal(X.terrainHolePlan(shots,g,4,null,200,null),null);
+ const invalid={...g,points:[g.points[0],{index:1,x:175,y:300},g.points[2]]};assert.equal(X.terrainScale(shots,invalid),null);
+ fill(0,0,w,h,[40,90,34]);const dark=X.terrainRaster(buf,w,h,g,scale,shots);
+ assert.equal(X.terrainHolePlan(shots,g,4,null,200,dark).steps.length,0);
+ console.log('R26 terrain safety candidate tests passed');
+}

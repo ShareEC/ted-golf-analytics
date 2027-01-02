@@ -392,7 +392,7 @@ function strategyContext(){
  const p=ms?.[+$('player').value];
  if(!p)return null;
  if(!strategyView||strategyView.name!==p.player||strategyView.source!==teeSource||strategyView.media!==mediaSource){
-  resetStrategy();strategyView={name:p.player,source:teeSource,media:mediaSource,no:1,shotState:'idle',clubState:'idle',shots:null,clubs:null,wind:''};
+  resetStrategy();strategyView={name:p.player,source:teeSource,media:mediaSource,no:1,shotState:'idle',clubState:'idle',shots:null,clubs:null,terrainKey:null,terrain:null,terrainState:'idle'};
  }
  return {p,v:strategyView};
 }
@@ -403,6 +403,32 @@ function renderStrategyClubs(v){
  $('strategyClubStatus').textContent=v.clubState==='loading'?'선수별 클럽 캐리 기록 자동 조회 중…':v.clubMessage||(!profile?'클럽 기록 미확인 · 실제 홀 기록과 카드 평균으로 계획합니다.':'캐리 유효 '+profile.carryN+'개 · 클럽 번호 미확인');
  $('strategyClubTable').innerHTML=groups.length?'<details><summary>개인 클럽 캐리 표본 '+profile.carryN+'개</summary><div class="tablewrap"><table><thead><tr><th>유형</th><th>평균</th><th>관측 범위</th><th>표본</th></tr></thead><tbody>'+groups.map(g=>'<tr><td>'+esc(clubNames[g.club])+'</td><td>'+strategyDistance(g.mean)+'</td><td>'+fmt(g.min,0)+'~'+fmt(g.max,0)+'m</td><td>'+g.n+'</td></tr>').join('')+'</tbody></table></div></details>':'';
 }
+// Read only the verified official yardage image (CORS); failure never produces targets.
+const terrainImageCache=new Map();
+function strategyTerrain(v,g,shots){
+ if(!g)return null;
+ const scale=Extras.terrainScale(shots,g);
+ if(!scale){v.terrainState='invalid';return null;}
+ const key=JSON.stringify([g.image,g.points,g.cup,scale]);
+ if(v.terrainKey===key)return v.terrain;
+ v.terrainKey=key;v.terrain=null;v.terrainState='loading';
+ if(!terrainImageCache.has(g.image)){
+  const task=new Promise(resolve=>{
+   const img=new Image();img.crossOrigin='anonymous';
+   img.onload=()=>{try{if(Math.abs(img.naturalWidth/img.naturalHeight-232/357)>.035)return resolve(null);
+    const canvas=document.createElement('canvas');canvas.width=232;canvas.height=357;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,232,357);resolve(ctx.getImageData(0,0,232,357).data);
+   }catch(e){resolve(null);}};img.onerror=()=>resolve(null);img.src=g.image;
+  });terrainImageCache.set(g.image,task);task.then(data=>{if(!data)terrainImageCache.delete(g.image);});
+ }
+ terrainImageCache.get(g.image).then(data=>{
+  if(strategyView!==v||v.terrainKey!==key)return;
+  v.terrain=data?Extras.terrainRaster(data,232,357,g,scale,shots):null;
+  v.terrainState=v.terrain?'done':'unavailable';
+  if(activeView==='course')renderCourseStrategy();
+ });
+ return null;
+}
 function renderStrategyMap(v,g,plan,meta){
  const root=$('strategyMap'),status=$('strategyMapStatus'),url=g?.image||meta?.mapImage;
  if(!url){root.innerHTML='';delete root.dataset.key;status.textContent='홀 지도 미수신';return;}
@@ -411,7 +437,7 @@ function renderStrategyMap(v,g,plan,meta){
  root.dataset.key=key;
  const pts=g?g.points.map(p=>'<g class="map-point" opacity=".75"><circle cx="'+p.x+'" cy="'+p.y+'" r="5" fill="#2165c3" stroke="#fff" stroke-width="1.3"/><text x="'+p.x+'" y="'+(p.y+3)+'" text-anchor="middle">'+(p.index||'T')+'</text></g>').join(''):'';
  const cup=g?'<g><path d="M'+g.cup.x+' '+g.cup.y+' v-19 l13 5 -13 5" stroke="#15222c" stroke-width="2" fill="#ff7064"/><circle cx="'+g.cup.x+'" cy="'+g.cup.y+'" r="6.5" fill="none" stroke="#fff" stroke-width="2"/></g>':'';
- const plans=plan?.steps?.length?plan.steps.map(s=>'<g class="strategy-planned-shot" data-step="'+s.no+'"><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+s.to.x+'" y2="'+s.to.y+'" stroke="#172331" stroke-width="5" stroke-linecap="round"/><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+s.to.x+'" y2="'+s.to.y+'" stroke="#ffcd53" stroke-width="3" stroke-dasharray="7 3" stroke-linecap="round"/><circle cx="'+s.to.x+'" cy="'+s.to.y+'" r="10" fill="#ffae35" stroke="#172331" stroke-width="2"/><text x="'+s.to.x+'" y="'+(s.to.y+3.5)+'" text-anchor="middle" fill="#14202c" font-size="11" font-weight="800">'+s.no+'</text><title>'+s.no+'번 목표 · '+strategyDistance(s.distance)+'</title></g>').join(''):'';
+ const plans=plan?.steps?.length?plan.steps.map(s=>'<g class="strategy-planned-shot" data-step="'+s.no+'"><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+s.to.x+'" y2="'+s.to.y+'" stroke="#172331" stroke-width="5" stroke-linecap="round"/><line x1="'+s.from.x+'" y1="'+s.from.y+'" x2="'+s.to.x+'" y2="'+s.to.y+'" stroke="#ffcd53" stroke-width="3" stroke-dasharray="7 3" stroke-linecap="round"/><circle cx="'+s.to.x+'" cy="'+s.to.y+'" r="'+Math.min(s.to.margin,12)/plan.scale+'" fill="#ffcd5330" stroke="#ffcd53" stroke-width="1.4"/><circle cx="'+s.to.x+'" cy="'+s.to.y+'" r="10" fill="#ffae35" stroke="#172331" stroke-width="2"/><text x="'+s.to.x+'" y="'+(s.to.y+3.5)+'" text-anchor="middle" fill="#14202c" font-size="11" font-weight="800">'+s.no+'</text><title>'+s.no+'번 목표 · '+strategyDistance(s.distance)+' · '+(s.to.kind==='green'?'그린':'페어웨이')+'</title></g>').join(''):'';
  const putt=plan?.green&&plan.complete&&plan.steps.length?'<line x1="'+plan.steps.at(-1).to.x+'" y1="'+plan.steps.at(-1).to.y+'" x2="'+g.cup.x+'" y2="'+g.cup.y+'" stroke="#fff" stroke-width="2" stroke-dasharray="2 2"/>':'';
  root.innerHTML='<div class="shot-map-frame"><img class="shot-map-background" src="'+esc(url)+'" alt="홀 코스 지도" referrerpolicy="no-referrer">'+(g?'<svg viewBox="0 0 351 541" role="img" aria-label="이전 기록과 번호가 표시된 자동 공략 목표" hidden>'+pts+plans+putt+cup+'</svg>':'')+'</div>';
  const im=root.querySelector('img'),svg=root.querySelector('svg');
@@ -420,12 +446,12 @@ function renderStrategyMap(v,g,plan,meta){
  im.addEventListener('load',check,{once:true});im.addEventListener('error',check,{once:true});if(im.complete)check();else status.textContent='지도 확인 중…';
 }
 function renderStrategySteps(v,plan,h){
- if(!plan||!plan.steps.length){$('strategyLanding').innerHTML='<p class="small">'+(v.shotState==='loading'?'공략 경로 계산 중…':'지도 좌표 또는 거리 검증 부족으로 목표 지점 생성 보류')+'</p>';return;}
+ if(!plan||!plan.steps.length){$('strategyLanding').innerHTML='<p class="small">'+esc(v.shotState==='loading'||v.terrainState==='loading'?'지도 지면 분석 중…':plan?.reason|| (v.terrainState==='unavailable'?'지도 지면을 읽을 수 없어 목표 지점 표시 보류':'지도 좌표·거리 검증 부족으로 목표 지점 표시 보류'))+'</p>';return;}
  const shotName=(s)=>s.no===1?(h.par===3?'티샷 · 그린 공략':'티샷'):s.no===2?'세컨드샷':s.no===3?'서드샷':s.no+'번째 샷';
- const targetName=s=>s.to.kind==='green'?'이전 그린 진입 위치':s.to.kind==='pin'?'폴대 방향 참고':s.to.kind==='fairway'?'이전 페어웨이 위치':'거리 기준 예상 위치';
+ const targetName=s=>(s.to.kind==='green'?'그린 내부':'페어웨이 내부')+' · 지도 경계 여유 약 '+fmt(s.to.margin,0)+'m';
  $('strategyLanding').innerHTML=plan.steps.map(s=>'<div class="strategy-step" data-plan-step="'+s.no+'"><div class="step-no">'+s.no+'</div><div><strong>'+shotName(s)+'</strong><div>'+esc(targetName(s))+'</div><p class="small">'+(s.club?esc(clubNames[s.club])+' · 평균 '+strategyDistance(s.clubMean)+' · '+s.sample+'개 표본'+(s.sample<3?' (부족)':''):'클럽 미확인')+' · '+esc(s.source)+'</p></div><div><div class="step-distance">'+strategyDistance(s.distance)+'</div><div class="step-remain">홀컵까지 '+strategyDistance(s.remaining)+'</div></div></div>').join('')+
- (plan.green&&plan.complete?'<p class="small">그린 도달 → 폴대까지 '+strategyDistance(plan.puttReference)+' · 퍼팅 직선거리 참고 (경사 미확인)</p>':!plan.complete?'<p class="small">추가 공략 필요 · 생성 가능한 6샷 범위까지만 표시</p>':'<p class="small">그린 진입 관측점 없음 · 폴대 방향 거리 참고</p>')+
- '<p class="small">'+(plan.fairwayAnchors?'이전 페어웨이 '+plan.fairwayAnchors+'개 위치 활용':'페어웨이 관측 위치 없음 · 직선 방향 기준')+' · 거리 가정이며 지형·장애물·런·바람 수치 미보정</p>';
+ (plan.complete?'<p class="small">그린 도달 → 홀컵까지 '+strategyDistance(plan.puttReference)+' · 퍼팅 직선거리</p>':'<p class="small">'+esc(plan.reason||'추가 공략 필요')+'</p>')+
+ '<p class="small">지도 색상 기반 착지 후보 · 벙커·러프 등 비후보 지면 제외 · 런·실제 탄도·그린 경사 미반영</p>';
 }
 function renderCourseStrategy(){
  const c=strategyContext();if(!c)return;
@@ -433,16 +459,13 @@ function renderCourseStrategy(){
  const meta=courseLengths?.find(x=>x.no===v.no),shots=v.shots?.status==='ok'?v.shots.shots:[],model=Extras.holeStrategy(shots,h.par,ms,v.no);
  const exact=mediaSource?.courseId?Extras.recordedShotGeometry(shots,mediaSource.courseId,v.no,meta?.mapImage):null;
  const profile=strategyProfile(v),driver=profile?.groups?.find(x=>x.club==='DRIVER'&&x.n>=1),distance=driver?.mean??(Number.isFinite(p.avgDistance)&&p.avgDistance>0?p.avgDistance:null);
- const plan=Extras.automaticHolePlan(shots,exact,h.par,profile,p.avgDistance);
+ const terrain=strategyTerrain(v,exact,shots),plan=Extras.terrainHolePlan(shots,exact,h.par,profile,p.avgDistance,terrain);
  $('strategyPlayer').textContent=p.player;$('strategyHole').value=String(v.no);
  $('strategyHoleMeta').textContent=v.no+'H · Par '+h.par+' · 블랙 '+strategyDistance(meta?.black)+(currentEvent.teeRules?.women==='white'?' · 화이트 '+strategyDistance(meta?.white):' · 레드 '+strategyDistance(meta?.red));
  const rank=peer?1+holes.filter(x=>x.avg>peer.avg).length:null;
  $('strategyKpis').innerHTML=kpi('홀 난이도',rank===null?'—':rank+'위',peer?'평균 '+sign(peer.avg)+'타 · '+peer.n+'명':'')+kpi('내 이전 기록',sign(h.score),'퍼트 '+h.putts+'타')+kpi(driver?'드라이버 캐리':'평균 비거리',strategyDistance(distance),driver?driver.n+'개 표본'+(driver.n<3?' · 부족':''):'클럽 미확인');
  renderStrategyMap(v,exact,plan,meta);renderStrategySteps(v,plan,h);
  const s=model.putting;
- $('strategyWind').value=v.wind;
- const windNotes={head:'맞바람: 캐리 부족과 탄도 상승 가능성 검토.',tail:'뒷바람: 비거리 증가 및 런으로 그린 뒤쪽 이탈 검토.',left:'좌→우 측풍: 오른쪽 이탈 여유를 검토.',right:'우→좌 측풍: 왼쪽 이탈 여유를 검토.',calm:'직접 선택한 무풍 가정.'};
- $('strategyWindNote').textContent=v.wind?windNotes[v.wind]+' 직접 설정 · 거리 수치 보정 없음.':'원본 풍향·풍속 미수신 · 직접 설정 가능.';
  $('strategyGreen').innerHTML='<div class="grid">'+kpi('평균 퍼트',s.mean===null?'—':fmt(s.mean,2)+'타',s.n+'명')+kpi('3퍼트 이상',percent(s.three))+kpi('내 이전 퍼트',h.putts+'타')+'</div><p class="small">참가자 퍼팅 결과이며 그린 물리 경사나 핀별 난이도가 아닙니다. '+(model.green?'이전 그린 도달 후 홀컵 잔여 '+strategyDistance(model.green.remain)+'.':'이전 그린 진입 위치 미확인.')+'</p>'+(exact&&currentEventId==='1354834'?'<p class="small">폴대: 원본 홀컵 좌표 · 1월 대회 표본 2명 18/18홀 동일 확인.</p>':'');
  $('strategyStatus').textContent=v.shotState==='loading'?'선택 홀 기록 조회 중…':v.shotMessage||(!teeSource?.available(p.player)||ds?.kind!=='best'?'원본 홀별 샷 기록 미연결':excludedShotHole(v.no)?'특수 측정 제외 홀 · 스코어카드만 제공':'');
  renderStrategyClubs(v);
@@ -467,8 +490,7 @@ async function loadStrategyClubs(){
 }
 function initCourseStrategy(){
  $('strategyHole').replaceChildren(...Array.from({length:18},(_,i)=>new Option((i+1)+'H',String(i+1))));
- $('strategyHole').onchange=()=>{const c=strategyContext();if(!c)return;const {v}=c;strategyAbort?.abort();strategyAbort=null;v.no=Number($('strategyHole').value);v.shots=null;v.shotState='idle';v.shotMessage='';v.wind='';renderCourseStrategy();};
- $('strategyWind').onchange=()=>{if(strategyView){strategyView.wind=$('strategyWind').value;renderCourseStrategy();}};
+ $('strategyHole').onchange=()=>{const c=strategyContext();if(!c)return;const {v}=c;strategyAbort?.abort();strategyAbort=null;v.no=Number($('strategyHole').value);v.shots=null;v.shotState='idle';v.shotMessage='';v.terrainKey=null;v.terrain=null;v.terrainState='idle';renderCourseStrategy();};
 }
 
 let courseTeeAbort=null,courseTeeCache=new Map(),courseTeeBusy=false;
