@@ -27,7 +27,7 @@ with sync_playwright() as p:
  assert '스크램블링' not in page.locator('#view-personal').inner_text()
  assert '스코어 관리' in page.locator('#radar').inner_text()
  page.locator('[data-jump-panel=holeShotPanel]').click()
- assert page.locator('#holeShotPanel').evaluate('e=>e.open')
+ assert page.locator('#holeShotPanel').is_visible()
  page.locator('[data-view=compare]').click()
  assert '스크램블링' not in page.locator('#versus').inner_text()
  page.locator('[data-view=overview]').click()
@@ -64,7 +64,7 @@ with sync_playwright() as p:
  page.locator('#courseTable [data-course-shot="3"]').click()
  assert page.locator('#view-personal').is_visible()
  assert page.locator('#holeShotSelect').input_value()=='3'
- assert page.locator('#holeShotPanel').evaluate('e=>e.open')
+ assert page.locator('#holeShotPanel').is_visible()
  page.locator('[data-view=overview]').click()
  page.locator('#rankSearch').fill('')
  for key,col,reverse in [('avgDistance',4,True),('fir',5,True),('gir',6,True),('putts',7,False)]:
@@ -322,7 +322,7 @@ with sync_playwright() as p:
  tracking.locator('#snapshotClear').click()
  assert tracking.evaluate("localStorage.getItem('ted-golf-1340303-snapshots-v1')") is None
  tracking.close()
- # Tee API fixtures: no automatic shot requests and only the selected player's eligible holes.
+ # Tee API fixtures: automatic selected hole only, all other requests explicit.
  tee=b.new_page(viewport={'width':390,'height':844})
  tee.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
  tee.route('https://nasmothumbnail.golfzon.com/**',lambda r:r.fulfill(status=404))
@@ -332,7 +332,7 @@ with sync_playwright() as p:
  def tee_response(route):
   url=route.request.url
   if '/summary' in url:
-   data={'ccInfo':[{'tsCode':'123'}],'wtmName':'티샷 테스트','joinCount':3,'roundCount':3}
+   data={'ccInfo':[{'tsCode':'123',**({'ccNo':'100001080','ccName':'군산 CC - 토너먼트','outCourse':'OUT','inCourse':'IN'} if '/1354834/' in url else {})}],'wtmName':'티샷 테스트','joinCount':3,'roundCount':3}
   elif '/rank/stroke/' in url and parse_qs(urlparse(url).query).get('page')!=['1']: data=[]
   elif '/rank/' in url:
    data=[{'userNo':i,'pgCode':100+i,'rank':i,'score':0,'userNickname':'테스트'+str(i)} for i in range(1,4)]
@@ -341,7 +341,10 @@ with sync_playwright() as p:
    data={'scorecardInfo':{'userId':'test-uid-'+str(i),'avgDistance':220,'maxDistance':260,'onFairway':50,'onGreen':100,'gameDate':'2026-12-01'},'scorecardHole':[{'holeNo':h,'basicPar':3 if h==6 else 4,'score':0,'puttingCount':2} for h in range(1,19)]}
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json={'data':data})
  def shot_response(route):
-  url=route.request.url;shot_requests.append(url)
+  url=route.request.url
+  if '/details/hole-info' in url:
+   route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
+  shot_requests.append(url)
   h=int(url.split('/')[-2])
   if h==2:
    route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
@@ -353,6 +356,9 @@ with sync_playwright() as p:
  tee.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  assert len(shot_requests)==0
  tee.locator('[data-view=personal]').click()
+ tee.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===4")
+ assert len(shot_requests)==1 and '/record/1/list' in shot_requests[0]
+ assert tee.locator('#holeShotLoad').count()==0
  tee.locator('#teePanel > summary').click()
  assert '260.0m' in tee.locator('#teeSummary').inner_text()
  tee.locator('#teeLoad').click()
@@ -402,9 +408,9 @@ with sync_playwright() as p:
  assert tee.locator('#puttingDetails').inner_text()==''
  assert tee.locator('#approachDetails').inner_text()==''
  assert tee.locator('#teeDetails').inner_text()==''
- assert len(shot_requests)==19
+ tee.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===4")
+ assert len(shot_requests)==20 and '/102/course/test-uid-2/record/1/list' in shot_requests[-1]
  assert tee.locator('#teeDetails').inner_text()==''
- assert len(shot_requests)==19
  assert not tee_errors,tee_errors
  tee.close()
  # Isolated synthetic media and course fixture. No real CDN or participant data.
@@ -437,11 +443,10 @@ with sync_playwright() as p:
  media.locator('[data-view=personal]').click()
  assert media.locator('#personalAvatar img').count()==1
  assert media.locator('#scorecard [data-shot-hole]').count()==18
- media.locator('#scorecard [data-shot-hole="1"]').click()
- assert media.locator('#holeShotPanel').evaluate('e=>e.open')
+ assert media.locator('#holeShotPanel').is_visible()
  assert 'Par 4' in media.locator('#holeShotSummary').inner_text()
- assert media_requests==[]
- media.locator('#holeShotLoad').click()
+ assert media.locator('#holeShotSelect').input_value()=='1'
+ assert media.locator('#holeShotLoad').count()==0
  media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  assert '230.0m' in media.locator('#holeShotRows').inner_text()
  assert '개수 불일치' in media.locator('#holeShotRows').inner_text()
@@ -455,15 +460,14 @@ with sync_playwright() as p:
  assert media.locator('#holeMapBody .map-point circle').first.get_attribute('cx')=='196.20'
  assert media.locator('#holeMapBody .map-point.muted,#holeMapBody .map-segment.muted').count()==0
  assert len(media_requests)==2
- media.locator('#holeShotLoad').click()
- media.wait_for_function("!document.getElementById('holeShotLoad').disabled")
+ media.locator('#scorecard [data-shot-hole="1"]').click()
+ media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  assert len(media_requests)==2
  media.locator('#holeShotSelect').select_option('7')
- assert media.locator('#holeShotLoad').is_disabled()
+ assert media.locator('#holeShotLoad').count()==0
  assert '특수 측정' in media.locator('#holeShotStatus').inner_text()
  assert media.locator('#holeShotRows').inner_text()==''
  media.locator('#holeShotSelect').select_option('2')
- media.locator('#holeShotLoad').click()
  media.wait_for_function("document.getElementById('holeShotStatus').textContent.includes('HTTP 404')")
  assert len(media_requests)==3
  media_requests.clear()
@@ -480,17 +484,16 @@ with sync_playwright() as p:
  assert media.locator('#nasmoVideo').is_hidden()
  assert media.locator('#nasmoVideo').get_attribute('src') is None
  assert media.locator('#nasmoClips button').count()==0
- assert media.locator('#holeShotRows').inner_text()==''
- assert not media.locator('#holeShotPanel').evaluate('e=>e.open')
+ assert media.locator('#holeShotPanel').is_visible()
+ media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
+ assert media.locator('#holeShotSelect').input_value()=='1'
  media.locator('[data-view=course]').click()
  media.wait_for_function("document.getElementById('courseLengthStatus').textContent.includes('18/18홀')")
  assert '3636m' in media.locator('#courseLengthTotals').inner_text()
  assert '3726m' in media.locator('#courseLengthTotals').inner_text()
  assert '400m' in media.locator('#courseTable tr[data-hole="1"]').inner_text()
- assert len(media_requests)==2
+ assert len(media_requests)==3
  media.locator('[data-view=personal]').click()
- media.locator('#scorecard [data-shot-hole="1"]').click()
- media.locator('#holeShotLoad').click()
  media.wait_for_function("document.querySelector('#holeMapBody img')?.naturalWidth===351")
  assert media.locator('#holeMapBody img').is_visible()
  assert media.locator('#holeMapBody .map-point').count()==2
@@ -528,6 +531,7 @@ with sync_playwright() as p:
  assert 'test/video.mp4' not in json.dumps(schema)
  media.locator('#player').select_option('2')
  assert media.locator('#schemaOutput').input_value()==''
+ media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  media_requests.clear()
  media.locator('#teePanel > summary').click()
  media.locator('#clubSamplePanel > summary').click()
@@ -546,10 +550,11 @@ with sync_playwright() as p:
   media.set_viewport_size({'width':width,'height':844})
   assert media.evaluate('document.documentElement.scrollWidth <= innerWidth'), ('expanded club/landing',width)
  media.set_viewport_size({'width':390,'height':844})
- assert len(media_requests)==19
+ assert len(media_requests)==18
  media.locator('#player').select_option('0')
  assert media.locator('#clubSampleResult').inner_text()==''
  assert media.locator('#landingSampleResult').inner_text()==''
+ media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  assert not media_errors,media_errors
  # R11: synthetic map + three independently identified raw/map pairs.
  media.evaluate("""()=>{
@@ -663,13 +668,19 @@ with sync_playwright() as p:
  capture.route('https://i.gzcdn.net/**',lambda r:r.fulfill(status=404))
  capture_requests=[]
  def capture_response(route):
-  capture_requests.append(route.request.url)
+  url=route.request.url
+  if '/details/hole-info' in url:
+   route.fulfill(status=503,headers={'Access-Control-Allow-Origin':'*'});return
+  capture_requests.append(url)
+  if '/test-uid-3/' in url:
+   h=int(url.split('/')[-2]);route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'ciCode':100001080,'holeNo':h,'mapLeft':0,'mapTop':0,'mapRight':232,'mapBottom':357,'holeX':6000.5110,'holeY':6000.5040,'teeX':6000.5110,'teeY':6000.5300,'x':6000.5120,'y':6000.5150,'distance':200+h,'ground':'페어웨이','yardageImage':f'/images/cc/fixture/{h}.jpg'}]);return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=[{'distance':230,'ground':'페어웨이','x':6170,'y':6000,'teeX':6000,'teeY':6000,'userId':'PRIVATE_TEST'}])
  capture.route('https://lobby.golfzon.com/**',capture_response)
  capture.goto('https://capture-test.invalid/?event=1354834&tools=1')
  capture.wait_for_function("document.getElementById('mode').textContent.startsWith('BEST') && !document.getElementById('live').disabled")
  capture.locator('[data-view=personal]').click()
- assert capture_requests==[]
+ capture.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
+ assert len(capture_requests)==1 and '/record/1/list' in capture_requests[0]
  capture.locator('#calibrationPanel > summary').click()
  capture.locator('#calibrationLoad').click()
  capture.wait_for_function("document.getElementById('calibrationOutput').value.length>0")
@@ -678,20 +689,23 @@ with sync_playwright() as p:
  assert export['coverage']['mapHoles']==0 and len(capture_requests)==18
  assert 'PRIVATE_TEST' not in json.dumps(export) and 'test-uid' not in json.dumps(export)
  assert export['rows'][0]['shots'][0]['teePosition']==[6000,6000]
+ # R22: a real adapter fixture loads the exact original map automatically after player/hole changes.
+ capture.route('https://i.gzcdn.net/images/cc/fixture/**',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="498" height="768"><rect width="498" height="768" fill="#7baf78"/></svg>'))
  capture.locator('#player').select_option('2')
  assert capture.locator('#calibrationOutput').input_value()==''
- # R20: recorded map is automatically rendered in January when exact metadata is present.
- capture.route('https://i.gzcdn.net/images/cc/fixture/1.jpg',lambda r:r.fulfill(status=200,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="498" height="768"><rect width="498" height="768" fill="#7baf78"/></svg>'))
- capture.evaluate("""()=>{
-  const f={courseId:'100001080',hole:1,width:232,height:357,image:'https://i.gzcdn.net/images/cc/fixture/1.jpg',cup:[6000.5110,6000.5040]};
-  mediaSource={courseId:'100001080'};courseLengths=[{no:1,mapImage:f.image}];
-  holeDetailView={no:1,result:{status:'ok',shots:[{mapFrame:f,teePosition:[6000.5110,6000.5300],position:[6000.5120,6000.5150],distance:200}]}};
-  document.getElementById('holeShotPanel').open=true;
-  renderHoleMap();
- }""")
  capture.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('골프존 원본 좌표 적용')")
+ assert capture.locator('#holeShotSelect').input_value()=='1'
+ assert '201.0m' in capture.locator('#holeShotRows').inner_text()
  assert capture.locator('#holeMapBody .map-point').count()==2
- assert capture.locator('#shotCalTee').count()==0
+ assert capture.locator('#shotCalTee,#holeShotLoad').count()==0
+ capture.locator('#holeShotSelect').select_option('2')
+ capture.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('골프존 원본 좌표 적용') && document.querySelector('#holeMapBody img')?.src.endsWith('/2.jpg')")
+ assert '202.0m' in capture.locator('#holeShotRows').inner_text()
+ assert capture_requests[-1].endswith('/record/2/list')
+ capture.locator('#holeShotSelect').select_option('1')
+ capture.wait_for_function("document.getElementById('holeMapStatus').textContent.includes('골프존 원본 좌표 적용') && document.querySelector('#holeMapBody img')?.src.endsWith('/1.jpg')")
+ assert '201.0m' in capture.locator('#holeShotRows').inner_text()
+ assert sum('/test-uid-3/record/1/list' in u for u in capture_requests)==1
  # R21: actual visibility, not merely DOM count. Confirm overlay paints above the image.
  overlay=capture.locator('#holeMapBody .shot-map-frame svg')
  marker=overlay.locator('.map-point circle').first
@@ -699,6 +713,9 @@ with sync_playwright() as p:
   capture.set_viewport_size({'width':width,'height':height})
   assert overlay.is_visible() and overlay.get_attribute('hidden') is None
   assert marker.is_visible()
+  map_box=capture.locator('#holeMapPanel').bounding_box();rows_box=capture.locator('#holeShotRows').bounding_box()
+  assert map_box['x']+map_box['width']<=rows_box['x']+1 and abs(map_box['y']-rows_box['y'])<=2,label
+  assert capture.evaluate('document.documentElement.scrollWidth <= innerWidth'),label
   marker.scroll_into_view_if_needed()
   assert marker.evaluate("e=>{const r=e.getBoundingClientRect();const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.width>0&&r.height>0&&!!t&&t.closest('svg')===e.closest('svg')}"),label
   capture.locator('#holeMapBody .shot-map-frame').screenshot(path=str(output/('recorded-map-'+label+'.png')))
