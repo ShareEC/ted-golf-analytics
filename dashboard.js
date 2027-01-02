@@ -222,7 +222,7 @@ function renderUncalibratedShotMap(v,r,root){
  const im=root.querySelector('img'),svg=root.querySelector('.shot-map-frame svg'),sel=root.querySelector('#shotCalPoint'),reset=root.querySelector('#shotCalReset');
  const stage=root.querySelector('#shotCalStage'),save=root.querySelector('#shotCalSave'),forget=root.querySelector('#shotCalForget');
  stage.disabled=true;save.disabled=true;let ready=false;
- const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;svg.hidden=!ready;svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;stage.disabled=!ready||!canStage;save.disabled=!ready||!canSave;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':stored&&reusable.length?'저장된 근사 보정 · 지도 내 '+reusable.length+'/'+raw.length+'점':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
+ const check=()=>{if(!im.isConnected)return;ready=!!im.naturalWidth&&Math.abs(im.naturalWidth/im.naturalHeight-351/541)<=.035;recordConnection('image',ready?'ok':'error',im.naturalWidth?im.naturalWidth+'×'+im.naturalHeight+(ready?'':' · 비율 불일치'):'이미지 로드 실패');svg.hidden=!ready;svg.style.display=ready?'block':'none';sel.disabled=!ready||!choices.length||raw.length<3;stage.disabled=!ready||!canStage;save.disabled=!ready||!canSave;im.style.cursor=sel.disabled?'default':'crosshair';status.textContent=ready?(fit.ok?'수동 근사 보정 · 이 라운드 한정':stored&&reusable.length?'저장된 근사 보정 · 지도 내 '+reusable.length+'/'+raw.length+'점':'코스 이미지 확인 · 원본 좌표 미보정'):'코스 이미지 로드 또는 비율 확인 실패 · 상대 위치만 표시';};
  im.addEventListener('error',check,{once:true});im.addEventListener('load',check,{once:true});if(im.complete)check();
  else sel.disabled=true;
  im.addEventListener('click',e=>{if(!ready||sel.disabled||!sel.closest('details').open)return;const p=choices.find(p=>p.index===Number(sel.value));if(!p)return;const b=im.getBoundingClientRect();if(!b.width||!b.height)return;state.pairs.push({index:p.index,raw:p.position,map:[(e.clientX-b.left)/b.width*351,(e.clientY-b.top)/b.height*541]});renderUncalibratedShotMap(v,r,root);});
@@ -258,8 +258,8 @@ function renderHoleMap(){
  root.innerHTML='<div class="shot-map-frame">'+(showMap?'<img class="shot-map-background" src="'+esc(url)+'" referrerpolicy="no-referrer" alt="골프존 홀 지도">':'')+'<svg viewBox="0 0 351 541" role="img" aria-label="기준 티와 샷 도달 지점의 근사 지도"><defs><pattern id="shotMapGrid" width="35.1" height="35.1" patternUnits="userSpaceOnUse"><path d="M35.1 0H0V35.1" fill="none" stroke="#839a89" stroke-opacity=".25"/></pattern></defs>'+'<rect class="map-fallback-grid" width="351" height="541" fill="url(#shotMapGrid)"'+(showMap?' visibility="hidden"':'')+'/>'+lines+points+'</svg></div><p class="small">T = 기준 티 · 숫자 = API 목록 순서</p>';
  $('holeMapStatus').textContent='근사 투영 '+g.valid+'/'+g.expected+'개 · '+(showMap?'코스 배경 로딩 중':lengthAbort?'코스 배경 자동 조회 중':'코스 이미지 미확인 · 보정 좌표 격자만 표시')+' · 실제 사용 티 미확인';
  const im=root.querySelector('img');if(im){
-  const hide=()=>{if(!im.isConnected)return;im.hidden=true;root.querySelector('.map-fallback-grid')?.setAttribute('visibility','visible');$('holeMapStatus').textContent='코스 이미지 로드 또는 비율 확인 실패 · 좌표 격자만 표시';};
-  const check=()=>{if(!im.naturalWidth||Math.abs(im.naturalWidth/im.naturalHeight-351/541)>.035)hide();else if(im.isConnected)$('holeMapStatus').textContent='근사 투영 '+g.valid+'/'+g.expected+'개 · 코스 배경 적용 · 실제 사용 티 미확인';};
+  const hide=()=>{if(!im.isConnected)return;recordConnection('image','error',im.naturalWidth?'이미지 비율 불일치':'이미지 로드 실패');im.hidden=true;root.querySelector('.map-fallback-grid')?.setAttribute('visibility','visible');$('holeMapStatus').textContent='코스 이미지 로드 또는 비율 확인 실패 · 좌표 격자만 표시';};
+  const check=()=>{if(!im.naturalWidth||Math.abs(im.naturalWidth/im.naturalHeight-351/541)>.035)hide();else if(im.isConnected){recordConnection('image','ok',im.naturalWidth+'×'+im.naturalHeight);$('holeMapStatus').textContent='근사 투영 '+g.valid+'/'+g.expected+'개 · 코스 배경 적용 · 실제 사용 티 미확인';}};
   im.addEventListener('error',hide,{once:true});im.addEventListener('load',check,{once:true});if(im.complete)check();
  }
 }
@@ -729,9 +729,9 @@ async function loadCourseLengths(){
  if(!mediaSource?.courseAvailable||ds?.kind!=='best'||lengthAbort||courseLengths||!ms?.length)return;
  const src=mediaSource,ctrl=new AbortController();lengthAbort=ctrl;lengthMessage='코스 길이 조회 중…';renderCourseLengths();
  try{const pars=ms[0].holes.map(h=>h.par);if(ms.some(p=>p.holes.some((h,i)=>h.par!==pars[i])))throw Error('참가자 코스 Par 배열 불일치');
- const rows=await src.course(pars,ctrl.signal);if(src!==mediaSource||ctrl.signal.aborted)return;courseLengths=rows;
+ const rows=await src.course(pars,ctrl.signal);if(src!==mediaSource||ctrl.signal.aborted)return;courseLengths=rows;const maps=rows.filter(h=>h.mapImage).length;recordConnection('mapping',maps===18?'ok':'error','검증된 전·후반 순서 · 지도 URL '+maps+'/18홀');
  const key=currentEvent.teeRules?.women==='white'?'white':'red',n=rows.filter(h=>h.black!==null&&h[key]!==null).length;lengthMessage='골프존 코스 제원 · 블랙/'+(key==='white'?'화이트':'레드')+' 모두 확인 '+n+'/18홀 · 미수신 전장 미표시';course();
- }catch(e){if(src===mediaSource&&!ctrl.signal.aborted)lengthMessage='코스 길이 조회 실패 · '+e.message;}
+ }catch(e){if(src===mediaSource&&!ctrl.signal.aborted){lengthMessage='코스 길이 조회 실패 · '+e.message;recordConnection('mapping','error',connectionReason(e));}}
  finally{if(src===mediaSource&&!ctrl.signal.aborted){lengthAbort=null;renderCourseLengths();renderHoleMap();refreshAudit();}}
 }
 

@@ -11,6 +11,43 @@ function resolveTedEvent(value){return Object.hasOwn(TED_EVENTS,String(value))?S
 function eventConfig(id){return TED_EVENTS[String(id)]||null;}
 function eventName(id,summary){return String(summary?.wtmName||eventConfig(id)?.label||'골프존 대회 '+id);}
 
+// R19: in-memory diagnostics for actual selected-event requests, never persist URLs or IDs.
+const connectionLabels={summary:'대회 요약',rank:'순위',card:'스코어카드',course:'코스 제원',mapping:'홀 맵 연결',image:'지도 이미지',shot:'샷 좌표'};
+let connectionState=null;
+function resetConnectionDiagnostics(onChange=()=>{}){
+ connectionState={onChange,rows:Object.fromEntries(Object.keys(connectionLabels).map(k=>[k,{ok:0,error:0,empty:0,pending:0,last:'',at:null}]))};onChange();
+}
+function connectionReport(){
+ return Object.entries(connectionLabels).map(([key,label])=>({key,label,...(connectionState?.rows[key]||{ok:0,error:0,empty:0,pending:0,last:'',at:null})}));
+}
+function connectionReason(error){
+ const msg=String(error?.message||'');
+ if(/^HTTP \d{3}$/.test(msg))return msg;
+ if(/TIMEOUT/.test(msg))return '시간 초과';
+ if(msg==='NETWORK/CORS')return '네트워크/CORS (구분 불가)';
+ if(msg==='CANCELLED')return '조회 취소';
+ if(/JSON/.test(msg))return 'JSON 오류';
+ return '응답 또는 검증 실패';
+}
+function recordConnection(key,state,detail=''){
+ const owner=connectionState,row=owner?.rows[key];if(!row)return;
+ row[state]++;row.last=detail;row.at=Date.now();owner.onChange();
+}
+async function observeConnection(key,task,inspect){
+ const owner=connectionState,row=owner?.rows[key];
+ if(row){row.pending++;owner.onChange();}
+ try{const value=await task();
+  if(row&&connectionState===owner){const result=inspect(value);row[result.state]++;row.last=result.detail;row.at=Date.now();}
+  return value;
+ }catch(e){if(row&&connectionState===owner&&e?.message!=='CANCELLED'){row.error++;row.last=connectionReason(e);row.at=Date.now();}throw e;}
+ finally{if(row&&connectionState===owner){row.pending--;owner.onChange();}}
+}
+function inspectRankingConnection(key,value){
+ const d=value?.data;
+ if(key==='summary')return {state:Array.isArray(d?.ccInfo)&&d.ccInfo.length&&d.ccInfo[0]?.tsCode?'ok':'error',detail:'대회 요약 구조 확인'};
+ if(key==='rank')return {state:!Array.isArray(d)?'error':d.length?'ok':'empty',detail:Array.isArray(d)?'응답 '+d.length+'행':'순위 구조 불일치'};
+ return {state:d?.scorecardInfo&&Array.isArray(d?.scorecardHole)&&d.scorecardHole.length===18?'ok':'error',detail:Array.isArray(d?.scorecardHole)?'응답 '+d.scorecardHole.length+'홀':'카드 구조 불일치'};
+}
 // Shared limit across ranking, scorecards, shot, course and video metadata APIs.
 // A cancelled queued operation never starts a network request.
 let apiActive=0;
@@ -156,7 +193,10 @@ function courseMapUrl(path){
  if(typeof path!=='string'||!/^\/[A-Za-z0-9_/-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)||path.length>400||path.includes('//'))return null;
  return 'https://i.gzcdn.net/images/cc'+path;
 }
-function requestShot(ref,no,signal,inspect=false,audit=null){return withApiSlot(()=>requestShotCore(ref,no,signal,inspect,audit),signal);}
+function requestShot(ref,no,signal,inspect=false,audit=null){
+ const task=()=>withApiSlot(()=>requestShotCore(ref,no,signal,inspect,audit),signal);
+ return inspect?task():observeConnection('shot',task,rows=>{const n=rows.filter(x=>x.position).length,tee=rows.some(x=>x.teePosition);return {state:!rows.length?'empty':n?'ok':'error',detail:'도달 X/Y '+n+'/'+rows.length+'개 · 티 '+(tee?'있음':'없음')};});
+}
 async function requestShotCore(ref,no,signal,inspect=false,audit=null){
  const ctrl=new AbortController(),abort=()=>ctrl.abort();
  if(signal?.aborted)throw Error('CANCELLED');
@@ -306,7 +346,7 @@ function createMediaSource(refs,wtm,candidate=null,audit=null){
   },
   async course(pars,signal,includeCoords=false){
    if(!courseId)throw Error('대회 코스 ID 미확인 · 전장 및 지도 보류');
-   const data=await publicJson(CourseEndpoint+encodeURIComponent(courseId)+'/details/hole-info',signal);if(audit)audit.record('코스 제원',data);let groups=data?.holeInfoList;
+   const data=await observeConnection('course',()=>publicJson(CourseEndpoint+encodeURIComponent(courseId)+'/details/hole-info',signal),d=>({state:Array.isArray(d?.holeInfoList)&&d.holeInfoList.length===2?'ok':'error',detail:Array.isArray(d?.holeInfoList)?'코스 그룹 '+d.holeInfoList.length+'개':'코스 구조 불일치'}));if(audit)audit.record('코스 제원',data);let groups=data?.holeInfoList;
    if(!Array.isArray(groups)||groups.length!==2||groups.some(g=>!Array.isArray(g)||g.length!==9)||pars.length!==18)throw Error('코스 구조 미확인');
    // Use explicit group labels when available, otherwise require unique matching 18-hole Par order.
    if(!known)groups=validateCourseGroups(groups,pars,courseOrder);
@@ -428,7 +468,7 @@ async function collectStrokeRanks(ts,summary,fetchPage=request){
  return {rows:all,pages,termination,complete:exhausted,expected};
 }
 async function loadBest(wtm,progress=()=>{},showNames=false,onRanking=()=>{},audit=null,onCourse=()=>{}){if(!/^\d+$/.test(wtm))throw Error('대회 번호 오류');
- const fetchPage=async path=>{const r=await request(path);if(audit){const label=path.startsWith('info/')?'대회 요약':path.startsWith('rank/stroke/')?'스트로크 순위':path.startsWith('rank/holeinone/')?'홀인원':path.startsWith('rank/distance/')?'공식 거리 순위 '+path.split('/')[3].split('?')[0]:path.startsWith('rank/multiple-record/')?'공식 다기록 '+(path.includes('/best?')?'best':'accumulation')+' '+(new URLSearchParams(path.split('?')[1]).get('recordType')||''):path.startsWith('scorecard/')?'스코어카드':null;if(label)audit.record(label,r?.data);}return r;};
+ const fetchPage=async path=>{const key=path.startsWith('info/')?'summary':path.startsWith('rank/stroke/')?'rank':path.startsWith('scorecard/')?'card':null;const r=await (key?observeConnection(key,()=>request(path),v=>inspectRankingConnection(key,v)):request(path));if(audit){const label=path.startsWith('info/')?'대회 요약':path.startsWith('rank/stroke/')?'스트로크 순위':path.startsWith('rank/holeinone/')?'홀인원':path.startsWith('rank/distance/')?'공식 거리 순위 '+path.split('/')[3].split('?')[0]:path.startsWith('rank/multiple-record/')?'공식 다기록 '+(path.includes('/best?')?'best':'accumulation')+' '+(new URLSearchParams(path.split('?')[1]).get('recordType')||''):path.startsWith('scorecard/')?'스코어카드':null;if(label)audit.record(label,r?.data);}return r;};
  const s=(await fetchPage('info/'+wtm+'/summary')).data;if(!s||!Array.isArray(s.ccInfo)||!s.ccInfo[0]?.tsCode)throw Error('코스 요약 구조 미확인');const ts=String(s.ccInfo[0].tsCode);const initialCourse=discoverTournamentCourse(s);onCourse(initialCourse);const pagination=await collectStrokeRanks(ts,s,fetchPage),all=pagination.rows;
  const config=eventConfig(wtm);
  if(!all.length)return {empty:true,courseInfo:initialCourse,eventName:eventName(wtm,s),ranking:[],message:'공식 참가자 0명 · 아직 완료된 기록이 없습니다.'};
