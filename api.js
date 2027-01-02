@@ -314,7 +314,9 @@ function createMediaSource(refs,wtm,candidate=null,audit=null){
    const movie=mediaPath(d.moviePath),image=mediaPath(d.imagePath),no=Golf.num(d.holeNo);
    if(d.holeNo!=null&&(no===null||no!==item.no))throw Error('영상 정보 미확인 또는 홀 불일치');
    const carry=Golf.num(d.carry),club=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'].includes(d.clubType)?d.clubType:null;
-   const out={no:item.no,movie,image,club,carry:carry!==null&&carry>=0?carry:null};
+   // Official public web mapping: 0 unknown, 1 straight, 2 slice, 3 hook.
+   const flight=typeof d.ballFlight==='number'&&[1,2,3].includes(d.ballFlight)?d.ballFlight:null;
+   const out={no:item.no,movie,image,club,carry:carry!==null&&carry>=0?carry:null,flight};
    // Do not cache malformed playback URLs or incomplete observations.
    if(movie&&club&&out.carry!==null&&out.carry>0)details.set(key,out);return out;
   },
@@ -339,8 +341,8 @@ function createMediaSource(refs,wtm,candidate=null,audit=null){
    let cursor=0,done=0;
    const worker=async()=>{while(cursor<items.length&&!signal?.aborted){
     const item=items[cursor++];let row;
-    try{const d=await this.detail(name,item.seq,signal);row={no:item.no,status:'ok',club:d.club,carry:d.carry};}
-    catch(e){if(signal?.aborted)return;row={no:item.no,status:'error',club:null,carry:null};}
+    try{const d=await this.detail(name,item.seq,signal);row={no:item.no,status:'ok',club:d.club,carry:d.carry,flight:d.flight};}
+    catch(e){if(signal?.aborted)return;row={no:item.no,status:'error',club:null,carry:null,flight:null};}
     if(signal?.aborted)return;rows.push(row);progress(++done,items.length);
    }};
    await Promise.all(Array.from({length:3},worker));if(signal?.aborted)throw Error('CANCELLED');

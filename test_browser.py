@@ -435,7 +435,7 @@ with sync_playwright() as p:
   elif '/nasmo/tournament/' in url:
    data=[{'holeNo':1,'nasmoSeq':123,'tournamentNasmoSeq':123},{'holeNo':2,'nasmoSeq':124}]
   elif url.endswith('/nasmo/123'):
-   data={'holeNo':1,'clubType':'DRIVER','carry':220,'ballSpeed':65,'moviePath':'test/video.mp4','imagePath':'test/image.jpg'}
+   data={'holeNo':1,'clubType':'DRIVER','carry':220,'ballFlight':2,'ballSpeed':65,'moviePath':'test/video.mp4','imagePath':'test/image.jpg'}
   else:
    route.fulfill(status=404,headers={'Access-Control-Allow-Origin':'*'});return
   route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=data)
@@ -540,11 +540,17 @@ with sync_playwright() as p:
  media_requests.clear()
  media.locator('#teePanel > summary').click()
  media.locator('#clubSamplePanel > summary').click()
- media.locator('#clubSampleLoad').click()
+ media.locator('#flightLoad').click()
  media.wait_for_function("document.getElementById('clubSampleResult').textContent.includes('상세 수신 1개') && !document.getElementById('clubSampleLoad').disabled")
  assert '클럽 확인 1개' in media.locator('#clubSampleResult').inner_text()
  assert '220.0m' in media.locator('#clubSampleResult').inner_text()
  assert '실패 1개' in media.locator('#clubSampleResult').inner_text()
+ assert media.locator('#flightResult [data-flight-code="2"]').inner_text()=='100.0%'
+ assert '분류 1개 · 미분류 0개' in media.locator('#flightResult').inner_text()
+ media.locator('#flightClub').select_option('IRON')
+ assert media.locator('#flightResult [data-flight-code="2"]').inner_text()=='—'
+ media.locator('#flightClub').select_option('ALL')
+ assert media.locator('#flightResult [data-flight-code="2"]').inner_text()=='100.0%'
  assert len(media_requests)==3
  media.locator('#landingSampleLoad').click()
  media.wait_for_function("document.getElementById('landingSampleResult').textContent.includes('1/16홀') && !document.getElementById('landingSampleLoad').disabled")
@@ -558,6 +564,7 @@ with sync_playwright() as p:
  assert len(media_requests)==18
  media.locator('#player').select_option('0')
  assert media.locator('#clubSampleResult').inner_text()==''
+ assert media.locator('#flightResult').inner_text()==''
  assert media.locator('#landingSampleResult').inner_text()==''
  media.wait_for_function("document.querySelectorAll('#holeShotRows tbody tr').length===1")
  assert not media_errors,media_errors

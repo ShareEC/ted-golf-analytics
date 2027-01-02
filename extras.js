@@ -349,6 +349,18 @@ function projectReusableCalibration(raw,f){
  if(!tee)return [];
  return raw.map(p=>{const [x,y]=projectShotCalibration(p.position.map((v,i)=>v-tee.position[i]),f);return {...p,x,y};}).filter(p=>p.x>=0&&p.x<=351&&p.y>=0&&p.y<=541);
 }
+// Public Golfzon Nasmo code mapping. Always use registered video metadata only.
+function flightSampleSummary(data){
+ const clubs=['DRIVER','WOOD','UTILITY','IRON','WEDGE'];
+ const rows=(data.rows||[]).filter(r=>r.status==='ok');
+ const groups=[...clubs,'ALL'].map(club=>{
+  const a=rows.filter(r=>club==='ALL'?clubs.includes(r.club):r.club===club);
+  const counts=[1,2,3].map(code=>({code,count:a.filter(r=>r.flight===code).length}));
+  const known=counts.reduce((n,x)=>n+x.count,0);
+  return {club,total:a.length,known,unknown:a.length-known,categories:counts.map(x=>({...x,rate:known?100*x.count/known:null}))};
+ });
+ return {groups,listed:data.listed,requested:data.requested,received:rows.length,failed:Math.max(0,data.requested-rows.length),unknownClub:rows.filter(r=>!clubs.includes(r.club)&&r.club!=='PUTTER').length,putters:rows.filter(r=>r.club==='PUTTER').length};
+}
 function clubSampleSummary(data){
  const G=root.Golf,clubs=['DRIVER','WOOD','UTILITY','IRON','WEDGE','PUTTER'],rows=data.rows.filter(r=>r.status==='ok');
  const groups=[...clubs,null].map(club=>{
@@ -356,7 +368,7 @@ function clubSampleSummary(data){
   const d=a.map(r=>r.carry).filter(v=>Number.isFinite(v)&&v>0);
   return {club,count:a.length,n:d.length,mean:G.mean(d),min:d.length?Math.min(...d):null,max:d.length?Math.max(...d):null,sd:G.sd(d)};
  });
- return {listed:data.listed,requested:data.requested,received:rows.length,failed:data.requested-rows.length,known:rows.filter(r=>clubs.includes(r.club)).length,carryN:groups.reduce((n,g)=>n+g.n,0),groups};
+ return {listed:data.listed,requested:data.requested,received:rows.length,failed:data.requested-rows.length,known:rows.filter(r=>clubs.includes(r.club)).length,carryN:groups.reduce((n,g)=>n+g.n,0),groups,flight:flightSampleSummary(data)};
 }
 function landingSummary(data){
  const keys=['fairway','green','apron','rough','bunker','ob','penalty','drop','unknown'];
@@ -610,6 +622,6 @@ function terrainHolePlan(shots,g,par,profile,cardAverage,terrain){
  return {steps,scale,green:complete,complete,puttReference:complete?steps.at(-1).remaining:null,reason:complete?'':reason||'추가 샷 필요',driverAverage:avg};
 }
 
-root.Extras={referenceTerrain,terrainRaster,terrainScale,terrainHolePlan,automaticHolePlan,holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
+root.Extras={flightSampleSummary,referenceTerrain,terrainRaster,terrainScale,terrainHolePlan,automaticHolePlan,holeStrategy,driverRoute,carryCandidates,decodeYardagePixel,recordedShotGeometry,shotCalibrationKey,fitRelativeCalibration,verifyRelativeCalibration,validReusableCalibration,projectReusableCalibration,calibrationCapture,rawShotPoints,fitShotCalibration,projectShotCalibration,holeVideoCandidates,clubSampleSummary,landingSummary,shotMapGeometry,personalReport,puttingSummary,puttingShots,approachAnalysis,teeGround,teeAnalysis,challenges,similar,cardRating,individualRankings,seasonTrend,holeRanking,signatureHoles,simulateRank,makeSnapshot,validSnapshot,appendSnapshot,snapshotChanges,playerTimeline};if(typeof module!=='undefined')module.exports=root.Extras;
 })(typeof globalThis==='undefined'?this:globalThis);
 
